@@ -65,6 +65,11 @@ export type PipDoc = {
   transitionMs: number
   direction: PipDirection
   easing: PipEasing
+  /**
+   * Zoom in a few quick bursts with a still beat between them, instead of one glide. On unless
+   * it's `false`, so a doc made before the option still stutters.
+   */
+  stutter?: boolean
   /** Close the sequence with a transition from the last photo back to the first. */
   loop: boolean
   fit: PipFit
@@ -86,6 +91,10 @@ export const PIP_MAX_SIDE = 3840
 export const PIP_MAX_DEPTH = 8
 /** The long-edge sizes offered for every aspect ratio. */
 export const PIP_LONG_EDGES = [1920, 1440, 1080, 720, 480] as const
+/** A stuttering zoom moves in this many bursts, one to each beat. */
+export const PIP_STUTTER_STEPS = 3
+/** The part of each beat spent moving; the rest is still. */
+export const PIP_STUTTER_MOVE = 0.6
 
 export function defaultInset(): PipInset {
   return { x: 0.5, y: 0.5, scale: 0.4 }
@@ -101,6 +110,7 @@ export function createPipDoc(): PipDoc {
     transitionMs: 1100,
     direction: 'out',
     easing: 'ease-in-out',
+    stutter: true,
     loop: true,
     fit: 'cover',
     background: '#000000',
@@ -279,6 +289,20 @@ export function ease(easing: PipEasing, p: number): number {
   return x
 }
 
+/**
+ * How far through its zoom (0–1) the camera is at linear `progress`. A smooth zoom just eases;
+ * a stuttering one splits the transition into equal beats, and in each it moves a beat's share of
+ * the way (eased, so the easing still shapes every burst), then sits still until the next one.
+ */
+export function zoomProgress(doc: Pick<PipDoc, 'easing' | 'stutter'>, progress: number): number {
+  const p = clamp(finite(progress, 0), 0, 1)
+  if (doc.stutter === false) return ease(doc.easing, p)
+  if (p >= 1) return 1
+  const beats = p * PIP_STUTTER_STEPS
+  const beat = Math.floor(beats)
+  return (beat + ease(doc.easing, (beats - beat) / PIP_STUTTER_MOVE)) / PIP_STUTTER_STEPS
+}
+
 // ---------- which window is where ----------
 
 /**
@@ -316,8 +340,9 @@ export type PipView = { scene: number; x: number; y: number; m: number }
 /**
  * Where the camera is at `timeMs`. A transition zooms around the one point the window and the
  * frame share (the fixed point of the move from one to the other), with the zoom changing at an
- * even rate on a log scale, so it doesn't seem to speed up as it gets closer. It starts on the
- * outgoing photo's frame exactly and ends with the window filling the frame exactly.
+ * even rate on a log scale, so it doesn't seem to speed up as it gets closer (in bursts, when it
+ * stutters: see `zoomProgress`). It starts on the outgoing photo's frame exactly and ends with the
+ * window filling the frame exactly.
  */
 export function pipViewAt(doc: PipDoc, timeMs: number): PipView | null {
   const phase = pipPhaseAt(doc, timeMs)
@@ -329,7 +354,7 @@ export function pipViewAt(doc: PipDoc, timeMs: number): PipView | null {
   const oy = inset.y - s / 2
   const px = ox / (1 - s)
   const py = oy / (1 - s)
-  const e = ease(doc.easing, phase.progress)
+  const e = zoomProgress(doc, phase.progress)
   const zoomIn = doc.direction === 'in'
   const m = s ** (zoomIn ? e : 1 - e)
   return { scene: zoomIn ? phase.from : phase.to, x: px * (1 - m), y: py * (1 - m), m }

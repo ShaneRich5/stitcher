@@ -474,6 +474,10 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
           </button>
         ))}
       </div>
+      <label className="pip-override-toggle" title="Off, each zoom glides in one move">
+        <input type="checkbox" checked={doc.stutter !== false} onChange={(e) => onPatch({ stutter: e.target.checked })} />
+        Stutter: the zoom moves in quick bursts
+      </label>
       <label className="pip-override-toggle">
         <input type="checkbox" checked={doc.loop} onChange={(e) => onPatch({ loop: e.target.checked })} />
         Loop: the last photo leads back to the first
