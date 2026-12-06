@@ -307,7 +307,7 @@ export function GifMaker() {
     } else if (e.key === 'ArrowRight') {
       e.preventDefault()
       step(1)
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && active) {
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && active && !startOverOpen && !guide) {
       e.preventDefault()
       removeAt(active.id)
     }

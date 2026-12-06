@@ -333,6 +333,9 @@ export function CollageMaker() {
     } else if (e.key === 'ArrowRight') {
       e.preventDefault()
       step(1)
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !startOverOpen && !guide) {
+      e.preventDefault()
+      remove(selected.id)
     }
   })
 
