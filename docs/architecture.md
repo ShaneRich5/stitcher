@@ -179,7 +179,8 @@ PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale }
 - **Timeline.** Photo 0 holds, then zooms to photo 1, which holds, and so on (`pipTimeline`). A photo's
   own `holdMs` / `transitionMs` override the doc's. Looping adds the last photo's zoom back to the
   first, so time `duration` looks exactly like time 0 and `pipPhaseAt` wraps; without the loop
-  the last photo holds and time is clamped. Zero-length parts are skipped, so a zero zoom is a cut.
+  the last photo holds and time is clamped. `createPipDoc` defaults `loop` to false: a looping zoom-out
+  can't open on a clean photo, since photo 0 then hosts the last photo's window. Zero-length parts are skipped, so a zero zoom is a cut.
 - **Camera.** `pipViewAt` returns which photo's frame the camera is on and the part of it in view.
   A zoom moves between the full frame and the window around the one point they share (the fixed
   point of the scale-and-shift between them), with the view's size changing at an even rate on a

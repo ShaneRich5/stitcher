@@ -479,9 +479,14 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
         Stutter: the zoom moves in quick bursts
       </label>
       <label className="pip-override-toggle">
-        <input type="checkbox" checked={doc.loop} onChange={(e) => onPatch({ loop: e.target.checked })} />
+        <input type="checkbox" checked={doc.loop} aria-describedby={doc.direction === 'out' && doc.loop && doc.items.length >= 2 ? 'pip-loop-hint' : undefined} onChange={(e) => onPatch({ loop: e.target.checked })} />
         Loop: the last photo leads back to the first
       </label>
+      {doc.direction === 'out' && doc.loop && doc.items.length >= 2 ? (
+        <p className="inspector-note pip-loop-hint" id="pip-loop-hint" role="note">
+          Photo 1 shows photo {doc.items.length} inside, so the end meets the start. Turn Loop off to open on photo 1 alone.
+        </p>
+      ) : null}
     </div>
   )
 

@@ -120,8 +120,9 @@ from each photo to reveal the one around it, and on through them all (or zooms i
   set by hand, with Smooth, Fast start or Even easing. Any photo can have its own hold or zoom.
 - **Stutter**: on by default, each zoom moves in three quick bursts with a still beat between them;
   the easing shapes every burst. Off, the zoom glides in one move.
-- **Loop**: on by default, the last photo zooms back to the first, so the end meets the start. Off,
-  the video ends on the last photo.
+- **Loop**: off by default, so the video opens on a clean first photo and ends on the last. On, the
+  last photo zooms back to the first and the end meets the start; zooming out, that means photo 1
+  opens with the last photo already nested in its window.
 - **Shape and size** are set apart: any of the seven shared shapes (9:16 by default) at 1920, 1440,
   1080, 720 or 480 pixels on the long side, so 1080 × 1920, 1920 × 1080 and 1080 × 1080 are all a
   pick away, or a custom size in even pixels. Changing either keeps every window where it was.

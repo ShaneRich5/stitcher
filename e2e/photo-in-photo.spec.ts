@@ -87,6 +87,8 @@ test('import, skip what isn’t an image, reorder and remove, keeping each photo
   await expect(readout(page)).toHaveText(/^2 photos/)
   await expect(page.getByRole('button', { name: /Export MP4/ })).toBeEnabled()
 
+  // Loop is off by default, so photo 1 has no window yet: loop it, and photo 1 hosts the last photo.
+  await page.getByRole('switch', { name: 'Loop off' }).click()
   // Move the first photo's window with the keyboard, then reorder: it goes with the photo.
   await rows(page).nth(0).locator('.layer-row-main').click()
   const window = page.locator('.pip-inset')
@@ -117,6 +119,8 @@ test('import, skip what isn’t an image, reorder and remove, keeping each photo
 test('drag a window and resize it from a corner, kept inside the frame', async ({ page }) => {
   await openEmpty(page)
   await addRedGreenBlue(page)
+  // Loop is off by default, so photo 1 has no window until the loop hands the last photo to it.
+  await page.getByRole('switch', { name: 'Loop off' }).click()
   await rows(page).nth(0).locator('.layer-row-main').click()
   const window = page.locator('.pip-inset')
   const frame = await page.locator('.pip-frame').boundingBox()
@@ -216,9 +220,9 @@ for (const direction of ['out', 'in'] as const) {
     await page.getByRole('button', { name: 'Studio', exact: true }).click()
     await page.getByRole('group', { name: 'Direction' }).getByRole('button', { name: direction === 'out' ? 'Zoom out' : 'Zoom in' }).click()
 
-    // Snappy and no loop: 3 holds of 0.4 s and 2 zooms of 0.7 s. A reduced custom size keeps CI fast.
+    // Snappy, and no loop (the default): 3 holds of 0.4 s and 2 zooms of 0.7 s. A reduced custom size keeps CI fast.
     await page.getByRole('group', { name: 'Pace' }).getByRole('button', { name: 'Snappy' }).click()
-    await page.getByLabel('Loop: the last photo leads back to the first').uncheck()
+    await expect(page.getByLabel('Loop: the last photo leads back to the first')).not.toBeChecked()
     await expect(readout(page)).toContainText('2.6s')
     await page.locator('#pip-aspect').selectOption('custom')
     await page.getByLabel('Width in pixels').fill('360')
@@ -299,4 +303,15 @@ test.describe('on a phone', () => {
     await page.getByRole('tab', { name: 'Video' }).click()
     await expect(page.locator('#pip-aspect')).toBeVisible()
   })
+})
+
+test('loop is off by default, and turning it on explains the window in photo 1', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  await page.getByRole('button', { name: 'Studio', exact: true }).click()
+  const loop = page.getByLabel('Loop: the last photo leads back to the first')
+  await expect(loop).not.toBeChecked()
+  await expect(page.getByText('Photo 1 shows photo 3 inside')).toHaveCount(0)
+  await loop.check()
+  await expect(page.getByText('Photo 1 shows photo 3 inside, so the end meets the start.')).toBeVisible()
 })
