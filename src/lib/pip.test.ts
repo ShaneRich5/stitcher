@@ -53,6 +53,7 @@ const item = (id: string, patch: Partial<PipItem> = {}): PipItem => ({
 const withItems = (n: number, patch: Partial<PipDoc> = {}): PipDoc => ({
   ...createPipDoc(),
   direction: 'in',
+  loop: true,
   holdMs: 1000,
   transitionMs: 500,
   ...patch,
@@ -63,10 +64,21 @@ const withItems = (n: number, patch: Partial<PipDoc> = {}): PipDoc => ({
 const toScreen = (view: PipView, px: number, py: number) => ({ x: (px - view.x) / view.m, y: (py - view.y) / view.m })
 
 describe('createPipDoc', () => {
-  it('starts as a 1080 × 1920, 30 fps MP4 that zooms out with a stutter and loops', () => {
+  it('starts as a 1080 × 1920, 30 fps MP4 that zooms out with a stutter, without a loop', () => {
     const doc = createPipDoc()
-    expect(doc).toMatchObject({ width: 1080, height: 1920, fps: 30, format: 'mp4', direction: 'out', stutter: true, loop: true, items: [] })
+    expect(doc).toMatchObject({ width: 1080, height: 1920, fps: 30, format: 'mp4', direction: 'out', stutter: true, loop: false, items: [] })
     expect(dimensionError(doc.width, doc.height)).toBeNull()
+  })
+
+  it('opens on a clean first photo by default: zooming out, photo 0 has no window at t=0', () => {
+    const doc = { ...createPipDoc(), items: Array.from({ length: 3 }, (_, i) => item(String(i))) }
+    expect(doc.direction).toBe('out')
+    expect(windowOwner(doc, 0)).toBeNull()
+  })
+
+  it('a looping zoom-out opens with the last photo nested in the first', () => {
+    const doc = { ...createPipDoc(), loop: true, items: Array.from({ length: 3 }, (_, i) => item(String(i))) }
+    expect(windowOwner(doc, 0)).not.toBeNull()
   })
 
   it('opens with a centered window wholly inside the frame', () => {

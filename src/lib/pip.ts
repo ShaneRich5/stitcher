@@ -111,7 +111,8 @@ export function createPipDoc(): PipDoc {
     direction: 'out',
     easing: 'ease-in-out',
     stutter: true,
-    loop: true,
+    // Off: a looping zoom-out can't open clean, since the first photo then hosts the last one's window.
+    loop: false,
     fit: 'cover',
     background: '#000000',
     format: 'mp4',

@@ -4423,6 +4423,11 @@ select:focus-visible {
   font-size: 13px;
 }
 
+.pip-loop-hint {
+  font-size: 12px;
+  color: var(--muted, var(--text));
+}
+
 .pip-inline-actions {
   display: flex;
   flex-wrap: wrap;
