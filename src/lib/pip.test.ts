@@ -1,0 +1,477 @@
+import { describe, expect, it } from 'vitest'
+import {
+  applyInsetToAll,
+  aspectPresetFor,
+  clampInset,
+  createPipDoc,
+  defaultInset,
+  dimensionError,
+  drawPipFrame,
+  ease,
+  exportBlocker,
+  insetRect,
+  itemIndexAt,
+  itemStartMs,
+  moveItem,
+  photoBox,
+  PIP_MAX_DEPTH,
+  PIP_MAX_SCALE,
+  PIP_MIN_SCALE,
+  PIP_PACES,
+  pipDurationMs,
+  pipPaceFor,
+  pipPhaseAt,
+  pipTimeline,
+  pipViewAt,
+  removeItem,
+  resizeDoc,
+  sizeFor,
+  windowContent,
+  windowHost,
+  windowOwner,
+  type PipContext,
+  type PipDoc,
+  type PipItem,
+  type PipView,
+} from './pip'
+import { FORMAT_PRESETS } from './platform-presets'
+
+const item = (id: string, patch: Partial<PipItem> = {}): PipItem => ({
+  id,
+  name: `${id}.jpg`,
+  imageId: id,
+  naturalWidth: 1080,
+  naturalHeight: 1920,
+  inset: defaultInset(),
+  ...patch,
+})
+
+/** A doc for the geometry tests, zooming in unless a test says otherwise. */
+const withItems = (n: number, patch: Partial<PipDoc> = {}): PipDoc => ({
+  ...createPipDoc(),
+  direction: 'in',
+  holdMs: 1000,
+  transitionMs: 500,
+  ...patch,
+  items: Array.from({ length: n }, (_, i) => item(String(i))),
+})
+
+/** Where a point of the `scene` frame (fractions) lands on screen (fractions), for `view`. */
+const toScreen = (view: PipView, px: number, py: number) => ({ x: (px - view.x) / view.m, y: (py - view.y) / view.m })
+
+describe('createPipDoc', () => {
+  it('starts as a 1080 × 1920, 30 fps MP4 that zooms out and loops', () => {
+    const doc = createPipDoc()
+    expect(doc).toMatchObject({ width: 1080, height: 1920, fps: 30, format: 'mp4', direction: 'out', loop: true, items: [] })
+    expect(dimensionError(doc.width, doc.height)).toBeNull()
+  })
+
+  it('opens with a centered window wholly inside the frame', () => {
+    expect(clampInset(defaultInset())).toEqual(defaultInset())
+  })
+})
+
+describe('clampInset', () => {
+  it('keeps the size within bounds', () => {
+    expect(clampInset({ x: 0.5, y: 0.5, scale: 0.01 }).scale).toBe(PIP_MIN_SCALE)
+    expect(clampInset({ x: 0.5, y: 0.5, scale: 3 }).scale).toBe(PIP_MAX_SCALE)
+  })
+
+  it('pulls a window back inside the frame', () => {
+    expect(clampInset({ x: 0.98, y: 0.01, scale: 0.4 })).toEqual({ x: 0.8, y: 0.2, scale: 0.4 })
+  })
+
+  it('falls back to the default for missing or broken values', () => {
+    expect(clampInset({ x: Number.NaN, y: undefined, scale: Number.POSITIVE_INFINITY })).toEqual(defaultInset())
+    expect(clampInset(null)).toEqual(defaultInset())
+  })
+})
+
+describe('insetRect', () => {
+  it('has the output aspect ratio in any format', () => {
+    for (const p of FORMAT_PRESETS) {
+      const r = insetRect({ x: 0.3, y: 0.7, scale: 0.25 }, p.width, p.height)
+      expect(r.width / r.height).toBeCloseTo(p.width / p.height, 9)
+      expect(r.x).toBeGreaterThanOrEqual(0)
+      expect(r.y + r.height).toBeLessThanOrEqual(p.height + 1e-9)
+    }
+  })
+})
+
+describe('photoBox', () => {
+  it('covers the frame, cropping around the focus', () => {
+    const landscape = { naturalWidth: 4000, naturalHeight: 3000 }
+    const centered = photoBox(landscape, 1080, 1920, 'cover')
+    expect(centered.height).toBeCloseTo(1920)
+    expect(centered.x).toBeCloseTo((1080 - centered.width) / 2)
+    expect(photoBox({ ...landscape, focusX: 0 }, 1080, 1920, 'cover').x).toBeCloseTo(0)
+    expect(photoBox({ ...landscape, focusX: 1 }, 1080, 1920, 'cover').x).toBeCloseTo(1080 - centered.width)
+  })
+
+  it('fits the whole photo without stretching it', () => {
+    const box = photoBox({ naturalWidth: 4000, naturalHeight: 3000 }, 1080, 1920, 'contain')
+    expect(box.width).toBeCloseTo(1080)
+    expect(box.width / box.height).toBeCloseTo(4 / 3)
+  })
+})
+
+describe('sizes', () => {
+  it('gives Full HD both ways and square from the shared formats', () => {
+    const preset = (id: string) => FORMAT_PRESETS.find((p) => p.id === id)!
+    expect(sizeFor(preset('story'), 1920)).toEqual({ width: 1080, height: 1920 })
+    expect(sizeFor(preset('wide'), 1920)).toEqual({ width: 1920, height: 1080 })
+    expect(sizeFor(preset('square'), 1080)).toEqual({ width: 1080, height: 1080 })
+  })
+
+  it('always gives even sizes, and keeps the ratio within rounding', () => {
+    for (const p of FORMAT_PRESETS) {
+      for (const long of [1920, 1080, 720, 480]) {
+        const { width, height } = sizeFor(p, long)
+        expect(width % 2).toBe(0)
+        expect(height % 2).toBe(0)
+        expect(aspectPresetFor(width, height)?.id).toBe(p.id)
+      }
+    }
+  })
+
+  it('calls a size with no shared ratio custom', () => {
+    expect(aspectPresetFor(1000, 700)).toBeNull()
+  })
+
+  it('explains a size that can’t be exported', () => {
+    expect(dimensionError(1081, 1920)).toMatch(/even/)
+    expect(dimensionError(0, 1920)).toMatch(/whole number/)
+    expect(dimensionError(1080.5, 1920)).toMatch(/whole number/)
+    expect(dimensionError(8000, 1080)).toMatch(/at most/)
+    expect(dimensionError(1000, 700)).toBeNull()
+  })
+
+  it('keeps windows where they were when the size or ratio changes', () => {
+    const doc = withItems(2)
+    doc.items[0]!.inset = { x: 0.3, y: 0.65, scale: 0.3 }
+    const wide = resizeDoc(doc, 1920, 1080)
+    expect(wide.items[0]!.inset).toEqual({ x: 0.3, y: 0.65, scale: 0.3 })
+    expect([wide.width, wide.height]).toEqual([1920, 1080])
+  })
+})
+
+describe('pipTimeline', () => {
+  it('holds each photo, then hands it to the next, and loops back to the first', () => {
+    const doc = withItems(3)
+    expect(pipTimeline(doc).map((s) => (s.kind === 'hold' ? `h${s.index}` : `t${s.from}${s.to}`))).toEqual([
+      'h0',
+      't01',
+      'h1',
+      't12',
+      'h2',
+      't20',
+    ])
+    expect(pipDurationMs(doc)).toBe(3 * 1500)
+  })
+
+  it('ends on the last hold without looping', () => {
+    const doc = withItems(3, { loop: false })
+    expect(pipTimeline(doc).at(-1)).toMatchObject({ kind: 'hold', index: 2 })
+    expect(pipDurationMs(doc)).toBe(3 * 1000 + 2 * 500)
+  })
+
+  it('uses a photo’s own timing over the doc’s', () => {
+    const doc = withItems(2)
+    doc.items[1] = { ...doc.items[1]!, holdMs: 200, transitionMs: 100 }
+    expect(pipDurationMs(doc)).toBe(1000 + 500 + 200 + 100)
+    expect(itemStartMs(doc, 1)).toBe(1500)
+  })
+
+  it('ignores broken timing', () => {
+    const doc = withItems(2, { holdMs: -5, transitionMs: Number.NaN })
+    expect(pipDurationMs(doc)).toBe(0)
+  })
+
+  it('has no transitions with fewer than two photos', () => {
+    expect(pipTimeline(withItems(1))).toEqual([{ kind: 'hold', index: 0, startMs: 0, endMs: 1000 }])
+    expect(pipDurationMs(withItems(0))).toBe(0)
+  })
+})
+
+describe('pipPhaseAt', () => {
+  const doc = withItems(3)
+
+  it('finds the hold or the transition, with its progress', () => {
+    expect(pipPhaseAt(doc, 0)).toEqual({ kind: 'hold', index: 0 })
+    expect(pipPhaseAt(doc, 1250)).toEqual({ kind: 'transition', from: 0, to: 1, progress: 0.5 })
+    expect(pipPhaseAt(doc, 1500)).toEqual({ kind: 'hold', index: 1 })
+  })
+
+  it('wraps a loop, so its end is its start', () => {
+    expect(pipPhaseAt(doc, 4500)).toEqual(pipPhaseAt(doc, 0))
+    expect(pipPhaseAt(doc, 4500 + 1250)).toEqual(pipPhaseAt(doc, 1250))
+    expect(pipPhaseAt(doc, -250)).toEqual(pipPhaseAt(doc, 4250))
+  })
+
+  it('stays on the last photo past the end without looping', () => {
+    const once = withItems(3, { loop: false })
+    expect(pipPhaseAt(once, 99999)).toEqual({ kind: 'hold', index: 2 })
+    expect(pipPhaseAt(once, -10)).toEqual({ kind: 'hold', index: 0 })
+  })
+
+  it('cuts straight across a zero-length transition', () => {
+    const cut = withItems(2, { transitionMs: 0 })
+    expect(pipPhaseAt(cut, 999)).toEqual({ kind: 'hold', index: 0 })
+    expect(pipPhaseAt(cut, 1000)).toEqual({ kind: 'hold', index: 1 })
+  })
+
+  it('is the same however it’s reached', () => {
+    const times = [3100, 200, 4400, 1250, 3100]
+    expect(pipPhaseAt(doc, times[0]!)).toEqual(pipPhaseAt(doc, times[4]!))
+  })
+
+  it('names the photo on screen or arriving', () => {
+    expect(itemIndexAt(doc, 1200)).toBe(1)
+    expect(itemIndexAt(doc, 4200)).toBe(0)
+    expect(pipPhaseAt(withItems(0), 10)).toEqual({ kind: 'empty' })
+  })
+})
+
+describe('ease', () => {
+  it('starts at 0 and ends at 1 for every easing', () => {
+    for (const e of ['linear', 'ease-out', 'ease-in-out'] as const) {
+      expect(ease(e, 0)).toBe(0)
+      expect(ease(e, 1)).toBe(1)
+      expect(ease(e, -1)).toBe(0)
+      expect(ease(e, 2)).toBe(1)
+    }
+    expect(ease('ease-in-out', 0.5)).toBeCloseTo(0.5)
+    expect(ease('ease-out', 0.5)).toBeGreaterThan(0.5)
+  })
+})
+
+describe('windows', () => {
+  it('zooming in, each photo holds its own window onto the next', () => {
+    const doc = withItems(3)
+    expect([0, 1, 2].map((i) => windowOwner(doc, i))).toEqual([0, 1, 2])
+    expect([0, 1, 2].map((i) => windowContent(doc, i))).toEqual([1, 2, 0])
+    expect([0, 1, 2].map((i) => windowHost(doc, i))).toEqual([0, 1, 2])
+  })
+
+  it('zooming out, each photo shows the one before it inside', () => {
+    const doc = withItems(3, { direction: 'out' })
+    expect([0, 1, 2].map((i) => windowOwner(doc, i))).toEqual([2, 0, 1])
+    expect([0, 1, 2].map((i) => windowContent(doc, i))).toEqual([2, 0, 1])
+    expect([0, 1, 2].map((i) => windowHost(doc, i))).toEqual([1, 2, 0])
+  })
+
+  it('has no window past the end of a sequence that doesn’t loop', () => {
+    expect(windowOwner(withItems(3, { loop: false }), 2)).toBeNull()
+    expect(windowOwner(withItems(3, { loop: false, direction: 'out' }), 0)).toBeNull()
+    expect(windowHost(withItems(3, { loop: false }), 2)).toBeNull()
+    expect(windowOwner(withItems(1), 0)).toBeNull()
+  })
+})
+
+describe('pipViewAt', () => {
+  const insets = [
+    { x: 0.5, y: 0.5, scale: 0.4 },
+    { x: 0.25, y: 0.75, scale: 0.3 },
+    { x: 0.85, y: 0.15, scale: 0.2 },
+  ]
+  const make = (patch: Partial<PipDoc>) => {
+    const doc = withItems(3, patch)
+    doc.items.forEach((it, i) => (it.inset = insets[i]!))
+    return doc
+  }
+
+  for (const direction of ['in', 'out'] as const) {
+    for (const easing of ['linear', 'ease-out', 'ease-in-out'] as const) {
+      it(`zooming ${direction} (${easing}), starts on the outgoing frame and ends with the window filling the frame`, () => {
+        const doc = make({ direction, easing })
+        for (let k = 0; k < 3; k++) {
+          const start = 1000 + k * 1500
+          const end = start + 500
+          const inset = insets[k]!
+          const host = windowHost(doc, k)!
+          const before = pipViewAt(doc, start - 1)!
+          const first = pipViewAt(doc, start)!
+          const last = pipViewAt(doc, end - 1e-6)!
+          const after = pipViewAt(doc, end)!
+          // Zooming in, the transition opens on photo k as held and closes on its window, filled.
+          const [held, filled] = direction === 'in' ? [first, last] : [last, first]
+          expect(held).toMatchObject({ scene: host })
+          expect(held.m).toBeCloseTo(1, 5)
+          expect(held.x).toBeCloseTo(0, 5)
+          expect(held.y).toBeCloseTo(0, 5)
+          const r = insetRect(inset, 1, 1)
+          expect(filled.scene).toBe(host)
+          expect(filled.m).toBeCloseTo(r.width, 5)
+          expect(filled.x).toBeCloseTo(r.x, 5)
+          expect(filled.y).toBeCloseTo(r.y, 5)
+          // The holds on either side are exact.
+          expect(before).toEqual({ scene: k, x: 0, y: 0, m: 1 })
+          expect(after).toEqual({ scene: (k + 1) % 3, x: 0, y: 0, m: 1 })
+        }
+      })
+    }
+  }
+
+  it('keeps the window’s corners heading straight for the frame’s', () => {
+    const doc = make({ easing: 'linear' })
+    const r = insetRect(insets[1]!, 1, 1)
+    let previous = 0
+    for (let t = 2500; t < 3000; t += 50) {
+      const v = pipViewAt(doc, t)!
+      const tl = toScreen(v, r.x, r.y)
+      const br = toScreen(v, r.x + r.width, r.y + r.height)
+      // The window stays the output's shape and grows steadily.
+      expect((br.x - tl.x) / (br.y - tl.y)).toBeCloseTo(1, 9)
+      expect(br.x - tl.x).toBeGreaterThan(previous)
+      previous = br.x - tl.x
+      // Never leaves a blank edge: the frame always covers the screen.
+      expect(v.x).toBeGreaterThanOrEqual(-1e-9)
+      expect(v.y).toBeGreaterThanOrEqual(-1e-9)
+      expect(v.x + v.m).toBeLessThanOrEqual(1 + 1e-9)
+      expect(v.y + v.m).toBeLessThanOrEqual(1 + 1e-9)
+    }
+  })
+
+  it('zooms at an even rate on a log scale when linear', () => {
+    const doc = make({ easing: 'linear' })
+    const ms = [0, 0.25, 0.5, 0.75].map((p) => pipViewAt(doc, 1000 + p * 500)!.m)
+    const ratios = ms.slice(1).map((m, i) => m / ms[i]!)
+    for (const r of ratios) expect(r).toBeCloseTo(ratios[0]!, 9)
+  })
+
+  it('closes the loop on the first photo, as it opened', () => {
+    const doc = make({})
+    expect(pipViewAt(doc, pipDurationMs(doc))).toEqual(pipViewAt(doc, 0))
+  })
+
+  it('is null with no photos', () => {
+    expect(pipViewAt(withItems(0), 0)).toBeNull()
+  })
+})
+
+describe('edits', () => {
+  it('keeps settings with the photo, not its place, when reordering or removing', () => {
+    const doc = withItems(3)
+    doc.items[0] = { ...doc.items[0]!, inset: { x: 0.3, y: 0.3, scale: 0.3 }, holdMs: 250 }
+    const moved = moveItem(doc, 0, 2)
+    expect(moved.items.map((i) => i.id)).toEqual(['1', '2', '0'])
+    expect(moved.items[2]).toMatchObject({ id: '0', holdMs: 250, inset: { x: 0.3, y: 0.3, scale: 0.3 } })
+    expect(removeItem(moved, '1').items.map((i) => i.id)).toEqual(['2', '0'])
+    expect(moveItem(doc, 0, 9)).toBe(doc)
+  })
+
+  it('applies one window to all without touching their timing', () => {
+    const doc = withItems(2)
+    doc.items[1] = { ...doc.items[1]!, holdMs: 300 }
+    const next = applyInsetToAll(doc, { x: 0.2, y: 0.2, scale: 0.3 })
+    expect(next.items.map((i) => i.inset)).toEqual([
+      { x: 0.2, y: 0.2, scale: 0.3 },
+      { x: 0.2, y: 0.2, scale: 0.3 },
+    ])
+    expect(next.items[1]!.holdMs).toBe(300)
+    expect(next.items[0]!.inset).not.toBe(next.items[1]!.inset)
+  })
+})
+
+describe('pace presets', () => {
+  it('names the default timing Steady and matches every preset', () => {
+    expect(pipPaceFor(createPipDoc())).toBe('steady')
+    for (const p of PIP_PACES) expect(pipPaceFor({ ...createPipDoc(), ...p.pace })).toBe(p.id)
+    expect(pipPaceFor({ ...createPipDoc(), holdMs: 123 })).toBeNull()
+  })
+})
+
+describe('exportBlocker', () => {
+  it('needs two photos, all of them loaded, and a valid size', () => {
+    expect(exportBlocker(withItems(1), () => true)).toMatch(/two photos/)
+    expect(exportBlocker(withItems(2), (id) => id !== '1')).toMatch(/1\.jpg/)
+    expect(exportBlocker({ ...withItems(2), width: 1081 }, () => true)).toMatch(/even/)
+    expect(exportBlocker(withItems(2), () => true)).toBeNull()
+  })
+})
+
+/** A context that records what's drawn, and the transform each image is drawn with. */
+function recorder() {
+  const stack: number[][] = []
+  let m = [1, 0, 0, 1, 0, 0]
+  const draws: { id: string; scale: number; x: number; y: number; w: number; h: number }[] = []
+  let clips = 0
+  const ctx: PipContext = {
+    fillStyle: '#000',
+    imageSmoothingQuality: 'low',
+    save: () => void stack.push([...m]),
+    restore: () => void (m = stack.pop()!),
+    beginPath: () => {},
+    rect: () => {},
+    clip: () => void clips++,
+    fillRect: () => {},
+    transform: (a: number, _b: number, _c: number, d: number, e: number, f: number) => {
+      m = [m[0]! * a, 0, 0, m[3]! * d, m[0]! * e + m[4]!, m[3]! * f + m[5]!]
+    },
+    drawImage: ((image: { id: string }, x: number, y: number, w: number, h: number) => {
+      draws.push({ id: image.id, scale: m[0]!, x: m[0]! * x + m[4]!, y: m[3]! * y + m[5]!, w: m[0]! * w, h: m[3]! * h })
+    }) as unknown as PipContext['drawImage'],
+  }
+  return { ctx, draws, clips: () => clips, depth: () => stack.length }
+}
+
+const images = (id: string) => ({ id }) as unknown as CanvasImageSource
+
+describe('drawPipFrame', () => {
+  it('draws the held photo full frame, with the next one in its window', () => {
+    const doc = withItems(2, { loop: false })
+    const rec = recorder()
+    drawPipFrame(rec.ctx, doc, 0, images)
+    expect(rec.draws.map((d) => d.id)).toEqual(['0', '1'])
+    const r = insetRect(defaultInset(), doc.width, doc.height)
+    expect(rec.draws[1]).toMatchObject({ x: r.x, y: r.y })
+    expect(rec.draws[1]!.w).toBeCloseTo(r.width)
+    expect(rec.depth()).toBe(0)
+  })
+
+  it('lands the next photo exactly full frame at the end of a transition', () => {
+    const doc = withItems(2, { loop: false })
+    const rec = recorder()
+    drawPipFrame(rec.ctx, doc, 1500 - 1e-7, images)
+    const next = rec.draws.find((d) => d.id === '1')!
+    expect(next.x).toBeCloseTo(0, 3)
+    expect(next.y).toBeCloseTo(0, 3)
+    expect(next.w).toBeCloseTo(doc.width, 3)
+    expect(next.h).toBeCloseTo(doc.height, 3)
+  })
+
+  it('stops nesting a loop at the depth limit or once a window is too small to see', () => {
+    const deep = withItems(2)
+    deep.items.forEach((i) => (i.inset = { x: 0.5, y: 0.5, scale: PIP_MAX_SCALE }))
+    const rec = recorder()
+    drawPipFrame(rec.ctx, deep, 0, images)
+    expect(rec.draws.length).toBe(PIP_MAX_DEPTH + 1)
+
+    const tiny = withItems(2)
+    tiny.items.forEach((i) => (i.inset = { x: 0.5, y: 0.5, scale: PIP_MIN_SCALE }))
+    const small = recorder()
+    drawPipFrame(small.ctx, tiny, 0, images)
+    expect(small.draws.length).toBeLessThan(PIP_MAX_DEPTH + 1)
+  })
+
+  it('draws the same frame for the same time, however it got there', () => {
+    const doc = withItems(3)
+    const at = (t: number) => {
+      const rec = recorder()
+      drawPipFrame(rec.ctx, doc, t, images)
+      return rec.draws
+    }
+    const first = at(2600)
+    at(400)
+    at(4100)
+    expect(at(2600)).toEqual(first)
+  })
+
+  it('skips missing photos and empty docs without throwing', () => {
+    const rec = recorder()
+    expect(() => drawPipFrame(rec.ctx, withItems(3), 1200, () => undefined)).not.toThrow()
+    expect(rec.draws).toEqual([])
+    expect(() => drawPipFrame(recorder().ctx, withItems(0), 0, images)).not.toThrow()
+    expect(() => drawPipFrame(recorder().ctx, withItems(1), 0, images)).not.toThrow()
+  })
+})
