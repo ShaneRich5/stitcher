@@ -14,6 +14,7 @@ src/
     carousel.tsx              /carousel -> StitcherEditor
     gif.tsx                   /gif  -> GifMaker
     collage.tsx               /collage -> CollageMaker
+    pip.tsx                   /pip  -> PipMaker
   components/
     root-layout.tsx           App shell; each tool renders its own <AppNav> with its actions
     update-banner.tsx         Offers a reload once a newer deploy has replaced this page's build
@@ -37,7 +38,13 @@ src/
     collage-photos.tsx        Photo rows with cutout status and retry; drag to reorder
     collage-sequence.tsx      Studio's sequence: a lane per photo (subject in, photo behind, covered)
     collage-inspector.tsx     Studio inspector: timing, motion, overlay, cutout, checks; video fields
-    tool-welcome.tsx          The empty GIF and Collage tools: a landing page, with a way back to the example
+    pip-maker.tsx             Photo in Photo tool: playback, keyboard, drag/drop, paste, export; Quick or Studio
+    pip-quick.tsx             Quick: chips (format, direction, loop), player, photo card, Pace and Windows panels, toolbar
+    pip-photos.tsx            Photo rows with what shows inside each; drag to reorder
+    pip-inset-editor.tsx      The window over the paused preview: drag, corner resize, arrow keys
+    pip-sequence.tsx          Studio's transport and a lane per photo (hold, then zoom to the next)
+    pip-inspector.tsx         Studio inspector: window, this photo's timing and crop, motion, background, checks; size fields
+    tool-welcome.tsx          The empty GIF, Collage and Photo in Photo tools: a landing page, with a way back to the example
     quick-guide.tsx           A short tour over the example: a card beside each [data-guide] target
   lib/
     carousel.ts               Doc helpers: makeLayer, zoom, relayout, slide add/remove
@@ -46,11 +53,13 @@ src/
     handoff.ts                Frames passed between tools in memory (carousel slides -> GIF tool)
     app-update.ts             Notices a replaced build (a lazy load 404s, or the live page names a newer one)
     report-issue.ts           "Report an issue": a new GitHub issue with where, build, browser and screen
-    samples.ts                The GIF and Collage first-visit samples, drawn from assets/samples/*.svg
+    samples.ts                The GIF, Collage and Photo in Photo first-visit samples, drawn from assets/samples/*.svg
     first-use.ts              Whether this browser has been through a tool's example
     collage.ts                CollageDoc helpers, styles (the Instagram loop, or stacks whose photos fade
                               out or stay), timing, pace presets, the sequence schedule, and
                               drawCollageFrame (preview + export)
+    pip.ts                    PipDoc helpers: windows (normalized insets), output sizes, the hold/zoom
+                              timeline, the camera (pipViewAt) and drawPipFrame (preview + export)
     use-element-size.ts, use-stored-mode.ts  A measured element's size; Quick / Studio remembered per tool
     image-registry.ts         imageId -> decoded image, object URL and source blob
     crop-image.ts             Register part of an image as a new one (Fill this slide)
@@ -94,6 +103,11 @@ GifFrame { id, name, imageId, naturalWidth, naturalHeight, holdMs? }
 
 CollageDoc { items, width, height, stepMs, backgroundDelayMs, fadeMs, holdEndMs, overlay, dim, parallax, format }
 CollageItem { id, name, imageId, naturalWidth, naturalHeight, cutoutId: string | null, failed }
+
+PipDoc { items, width, height, fps, holdMs, transitionMs, direction: 'in' | 'out',
+         easing, loop, fit: 'cover' | 'contain', background, format }
+PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale },
+          focusX?, focusY?, holdMs?, transitionMs? }
 ```
 
 - `delayMs` is the shared speed; a frame's optional `holdMs` overrides it for that frame alone.
@@ -148,6 +162,34 @@ CollageItem { id, name, imageId, naturalWidth, naturalHeight, cutoutId: string |
   `encodeTimelineVideo` draws and encodes one frame at a time at 30 fps, so a long video never
   holds more than one frame in memory.
 - The collage isn't autosaved yet; like the GIF tool, its photos live in component state.
+
+## Photo in Photo
+
+- **Windows.** An item's `inset` is the window for its outgoing transition, to whichever photo
+  follows it now: its center as fractions of the frame and its width as a fraction of the frame's
+  width. A window always has the output's aspect ratio, because what shows through it is the whole
+  next frame scaled by `scale`. Being normalized, windows stay put when the size or shape changes;
+  `clampInset` keeps them between 10% and 80% wide and wholly inside the frame. Zooming out (the
+  default, the trend's pull-back), this photo sits in the next one's frame; zooming in, the next
+  photo sits in this photo's window, at the same place. Either way the strip's order is the play order. `windowOwner(doc, scene)` says
+  whose window shows inside a photo's frame, so the editor, the inspector and the renderer agree.
+- **Timeline.** Photo 0 holds, then zooms to photo 1, which holds, and so on (`pipTimeline`). A photo's
+  own `holdMs` / `transitionMs` override the doc's. Looping adds the last photo's zoom back to the
+  first, so time `duration` looks exactly like time 0 and `pipPhaseAt` wraps; without the loop
+  the last photo holds and time is clamped. Zero-length parts are skipped, so a zero zoom is a cut.
+- **Camera.** `pipViewAt` returns which photo's frame the camera is on and the part of it in view.
+  A zoom moves between the full frame and the window around the one point they share (the fixed
+  point of the scale-and-shift between them), with the view's size changing at an even rate on a
+  log scale (`scale ** eased progress`), so the move doesn't seem to speed up as it closes in. It
+  starts on the held frame exactly and ends with the window filling the frame exactly, so the next
+  hold follows without a jump; zooming out runs the same move backwards in the next photo's frame.
+- **Drawing.** `drawPipFrame(ctx, doc, timeMs)` sets the camera's transform and draws the photo's
+  frame, then, clipped to its window and scaled into it, the photo inside, and so on (a loop nests
+  forever, so it stops at eight deep or once a window is under two pixels). It reads nothing but
+  the doc, the time and the images, so the preview, any seek and the export draw the same frame.
+  Export goes through `encodeTimelineVideo` at the doc's own size and fps; the window editor is DOM
+  over the preview canvas and never drawn.
+- Like the collage, Photo in Photo isn't autosaved yet; its photos live in component state.
 
 ## Effects
 
