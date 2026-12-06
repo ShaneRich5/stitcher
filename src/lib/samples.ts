@@ -3,9 +3,10 @@ import sunsetUrl from '../assets/samples/sunset.svg'
 import type { CollageItem, GifFrame } from '../types'
 import { toBlob } from './export-carousel'
 import { registerBlob } from './image-registry'
+import type { PipItem } from './pip'
 
 /**
- * What the GIF and Collage tools open with on a first visit, so the tool shows what it makes
+ * What the GIF, Collage and Photo in Photo tools open with on a first visit, so the tool shows what it makes
  * before anything is added: the designs' sunset panorama (4:1) and a waving friend, drawn from
  * vector art at full size. Adding photos replaces them.
  */
@@ -135,6 +136,51 @@ export async function makeCollageSample(width: number, height: number): Promise<
         naturalHeight: height,
         cutoutId: await register(cut, 'png'),
         failed: false,
+      }
+    }),
+  )
+}
+
+/**
+ * The Photo in Photo sample: four stretches of the sunset, the friend in two of them, each with a
+ * window somewhere different, so the example shows windows off-center and of different sizes.
+ */
+export const PIP_SAMPLE_PHOTOS = [
+  { name: 'shore.jpg', pan: 0.05, friend: false, tone: 'none', inset: { x: 0.62, y: 0.4, scale: 0.34 } },
+  { name: 'meet.jpg', pan: 0.42, friend: true, tone: 'saturate(1.2)', inset: { x: 0.3, y: 0.32, scale: 0.3 } },
+  { name: 'ridge.jpg', pan: 0.7, friend: false, tone: 'hue-rotate(-14deg)', inset: { x: 0.5, y: 0.62, scale: 0.4 } },
+  { name: 'wave.jpg', pan: 0.95, friend: true, tone: 'brightness(0.9) saturate(1.2)', inset: { x: 0.68, y: 0.28, scale: 0.28 } },
+] as const
+
+/** One Photo in Photo sample photo, `width` × `height`: the stretch of sunset, and the friend if they're in it. */
+export function pipSampleLayout(index: number, width: number, height: number): { sunset: Rect; friend: Rect | null } {
+  const photo = PIP_SAMPLE_PHOTOS[index]!
+  const pw = 4 * height
+  const fh = 0.55 * height
+  return {
+    sunset: { x: -photo.pan * (pw - width), y: 0, width: pw, height },
+    friend: photo.friend ? { x: width * 0.08, y: (1.02 - 0.55) * height, width: fh * FRIEND_RATIO, height: fh } : null,
+  }
+}
+
+/** The Photo in Photo sample's four photos at the doc's size, registered as JPEGs. */
+export async function makePipSample(width: number, height: number): Promise<PipItem[]> {
+  const [sunset, friend] = await Promise.all([loadArt(sunsetUrl), loadArt(friendUrl)])
+  return Promise.all(
+    PIP_SAMPLE_PHOTOS.map(async (photo, i) => {
+      const layout = pipSampleLayout(i, width, height)
+      const [c, ctx] = canvas(width, height)
+      ctx.filter = photo.tone
+      drawArt(ctx, sunset, layout.sunset)
+      ctx.filter = 'none'
+      if (layout.friend) drawArt(ctx, friend, layout.friend, i % 2 === 1)
+      return {
+        id: crypto.randomUUID(),
+        name: photo.name,
+        imageId: await register(c, 'jpeg'),
+        naturalWidth: width,
+        naturalHeight: height,
+        inset: { ...photo.inset },
       }
     }),
   )

@@ -53,7 +53,19 @@ function CollageArt() {
   )
 }
 
-const tools: { to: '/carousel' | '/gif' | '/collage'; name: string; blurb: string; art: ReactNode }[] = [
+function PipArt() {
+  return (
+    <svg viewBox="0 0 200 100" width="200" height="100" aria-hidden="true">
+      <rect x="40" y="10" width="120" height="80" rx="6" fill="#c7b6f6" />
+      <rect x="92" y="24" width="54" height="36" rx="3" fill="#9a7cec" />
+      <rect x="112" y="31" width="24" height="16" rx="2" fill="#5b36d6" />
+      <rect x="121" y="35" width="10" height="7" rx="1" fill="#2d2166" />
+      <path d="M40 10 L92 24 M160 10 L146 24 M40 90 L92 60 M160 90 L146 60" className="landing-ruler" />
+    </svg>
+  )
+}
+
+const tools: { to: '/carousel' | '/gif' | '/collage' | '/pip'; name: string; blurb: string; art: ReactNode }[] = [
   {
     to: '/carousel',
     name: 'Carousel',
@@ -71,6 +83,12 @@ const tools: { to: '/carousel' | '/gif' | '/collage'; name: string; blurb: strin
     name: 'Collage',
     blurb: 'Cut the subject out of each photo and stack them into a short video, with a little parallax.',
     art: <CollageArt />,
+  },
+  {
+    to: '/pip',
+    name: 'Photo in Photo',
+    blurb: 'Hide each photo inside the next, then zoom through them all in one video for Reels.',
+    art: <PipArt />,
   },
 ]
 
@@ -111,7 +129,7 @@ export function LandingPage() {
               <ArrowIcon />
             </Link>
             <a href="#tools" className="landing-btn">
-              See all three tools
+              See all four tools
             </a>
           </div>
         </section>
@@ -139,7 +157,7 @@ export function LandingPage() {
 
         <section id="tools" className="landing-tools">
           <div className="landing-tools-head">
-            <h2>Three tools, one tab.</h2>
+            <h2>Four tools, one tab.</h2>
             <p>Drop in your photos and go. There's nothing to install.</p>
           </div>
           <div className="landing-cards">

@@ -1,5 +1,5 @@
 /** The tools that open on an example the first time. */
-export type ExampleTool = 'gif' | 'collage'
+export type ExampleTool = 'gif' | 'collage' | 'pip'
 
 const key = (tool: ExampleTool) => `stitcher.${tool}.example-seen`
 

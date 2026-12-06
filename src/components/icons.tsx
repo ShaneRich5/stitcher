@@ -49,6 +49,8 @@ export type IconName =
   | 'magnet'
   | 'flag'
   | 'fill-slide'
+  | 'zoom-in'
+  | 'zoom-out'
 
 const PATHS: Record<IconName, ReactNode> = {
   undo: (
@@ -120,6 +122,19 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  'zoom-in': (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <rect x="9" y="9" width="6" height="6" rx="1" />
+      <path d="M3 3l6 6M21 3l-6 6M3 21l6-6M21 21l-6-6" />
+    </>
+  ),
+  'zoom-out': (
+    <>
+      <rect x="7" y="7" width="10" height="10" rx="1" />
+      <path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" />
+    </>
+  ),
   scissors: (
     <>
       <circle cx="6" cy="6" r="3" />

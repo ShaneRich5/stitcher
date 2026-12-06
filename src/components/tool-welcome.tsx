@@ -7,6 +7,8 @@ import {
   FRIEND_ART,
   GIF_SAMPLE_PANS,
   gifSampleLayout,
+  PIP_SAMPLE_PHOTOS,
+  pipSampleLayout,
   SUNSET_ART,
   type Rect,
 } from '../lib/samples'
@@ -23,11 +25,11 @@ type Props = {
   onExample: () => void
   preview: ReactNode
   /** The other tools, for the line at the bottom. */
-  others: { to: '/carousel' | '/gif' | '/collage'; label: string }[]
+  others: { to: '/carousel' | '/gif' | '/collage' | '/pip'; label: string }[]
 }
 
 /**
- * An empty GIF or Collage tool: one way in, a way back to the example and its guide, and a
+ * An empty GIF, Collage or Photo in Photo tool: one way in, a way back to the example and its guide, and a
  * picture of what the tool makes, in the carousel welcome's style.
  */
 export function ToolWelcome({ title, lede, chooseLabel, onFiles, onExample, preview, others }: Props) {
@@ -70,7 +72,7 @@ export function ToolWelcome({ title, lede, chooseLabel, onFiles, onExample, prev
         Making something else? Try the{' '}
         {others.map((o, i) => (
           <span key={o.to}>
-            {i > 0 ? ' or ' : null}
+            {i > 0 ? (i === others.length - 1 ? ' or ' : ', ') : null}
             <Link to={o.to}>{o.label}</Link>
           </span>
         ))}{' '}
@@ -191,6 +193,57 @@ export function CollageWelcomePreview() {
           friend={collageSampleLayout(0, resultW, RESULT_H).friend}
           flip={COLLAGE_SAMPLE_PHOTOS[0].flip}
         />
+      </span>
+    </div>
+  )
+}
+
+/**
+ * One Photo in Photo sample photo at `width` × `height`, with the ones before it nested in its
+ * window, as zooming out shows them: photo `index - 1` sits where its own window says.
+ */
+function PipNest({ index, width, height }: { index: number; width: number; height: number }) {
+  const photo = PIP_SAMPLE_PHOTOS[index]!
+  const l = pipSampleLayout(index, width, height)
+  const inner = index > 0 ? PIP_SAMPLE_PHOTOS[index - 1]!.inset : null
+  return (
+    <span className="pip-welcome-nest" style={{ width, height }}>
+      <ArtCrop width={width} height={height} sunset={l.sunset} friend={l.friend ?? undefined} flip={index % 2 === 1} tone={photo.tone} />
+      {inner ? (
+        <span className="pip-welcome-window" style={{ left: (inner.x - inner.scale / 2) * width, top: (inner.y - inner.scale / 2) * height }}>
+          <PipNest index={index - 1} width={width * inner.scale} height={height * inner.scale} />
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+/** The Photo in Photo sample's photos, and the last photo zooming out shows: each one hidden inside the next. */
+export function PipWelcomePreview() {
+  const photoW = Math.round((PHOTO_H * 9) / 16)
+  const resultW = Math.round((RESULT_H * 9) / 16)
+  return (
+    <div className="collage-welcome pip-welcome">
+      <div className="collage-welcome-photos">
+        {PIP_SAMPLE_PHOTOS.map((photo, i) => {
+          const l = pipSampleLayout(i, photoW, PHOTO_H)
+          return (
+            <ArtCrop
+              key={photo.name}
+              className="collage-welcome-photo"
+              width={photoW}
+              height={PHOTO_H}
+              sunset={l.sunset}
+              friend={l.friend ?? undefined}
+              flip={i % 2 === 1}
+              tone={photo.tone}
+            />
+          )
+        })}
+      </div>
+      <Icon name="chevron-right" size={28} />
+      <span className="collage-welcome-result" style={{ width: resultW, height: RESULT_H }}>
+        <PipNest index={PIP_SAMPLE_PHOTOS.length - 1} width={resultW} height={RESULT_H} />
       </span>
     </div>
   )

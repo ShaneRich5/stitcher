@@ -505,6 +505,7 @@ export function CollageMaker() {
               others={[
                 { to: '/carousel', label: 'Carousel' },
                 { to: '/gif', label: 'GIF' },
+                { to: '/pip', label: 'Photo in Photo' },
               ]}
             />
           )

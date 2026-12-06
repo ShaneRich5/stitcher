@@ -12,7 +12,7 @@ const STATUS: Record<CutoutState, string> = {
 }
 
 /** A photo's thumbnail, on the overlay color it fades in over. */
-export function PhotoThumb({ item, background }: { item: CollageItem; background: string }) {
+export function PhotoThumb({ item, background }: { item: Pick<CollageItem, 'imageId'>; background: string }) {
   const photo = getImage(item.imageId)?.url
   return (
     <span className="photo-thumb" style={{ background }}>
