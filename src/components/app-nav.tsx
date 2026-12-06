@@ -7,6 +7,7 @@ const links = [
   { to: '/carousel', label: 'Carousel' },
   { to: '/gif', label: 'GIF' },
   { to: '/collage', label: 'Collage' },
+  { to: '/pip', label: 'Photo in Photo' },
 ] as const
 
 type Props = {

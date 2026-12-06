@@ -6,7 +6,7 @@
 
 export const REPO_URL = 'https://github.com/ShaneRich5/stitcher'
 
-const TOOLS = { carousel: 'Carousel', gif: 'GIF', collage: 'Collage' } as const
+const TOOLS = { carousel: 'Carousel', gif: 'GIF', collage: 'Collage', pip: 'Photo in Photo' } as const
 type ToolId = keyof typeof TOOLS
 
 export type IssueContext = {

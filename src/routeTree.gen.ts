@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CarouselRouteImport } from './routes/carousel'
 import { Route as CollageRouteImport } from './routes/collage'
 import { Route as GifRouteImport } from './routes/gif'
+import { Route as PipRouteImport } from './routes/pip'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const GifRoute = GifRouteImport.update({
   path: '/gif',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PipRoute = PipRouteImport.update({
+  id: '/pip',
+  path: '/pip',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/carousel': typeof CarouselRoute
   '/collage': typeof CollageRoute
   '/gif': typeof GifRoute
+  '/pip': typeof PipRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/carousel': typeof CarouselRoute
   '/collage': typeof CollageRoute
   '/gif': typeof GifRoute
+  '/pip': typeof PipRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/carousel': typeof CarouselRoute
   '/collage': typeof CollageRoute
   '/gif': typeof GifRoute
+  '/pip': typeof PipRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/carousel' | '/collage' | '/gif'
+  fullPaths: '/' | '/carousel' | '/collage' | '/gif' | '/pip'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/carousel' | '/collage' | '/gif'
-  id: '__root__' | '/' | '/carousel' | '/collage' | '/gif'
+  to: '/' | '/carousel' | '/collage' | '/gif' | '/pip'
+  id: '__root__' | '/' | '/carousel' | '/collage' | '/gif' | '/pip'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   CarouselRoute: typeof CarouselRoute
   CollageRoute: typeof CollageRoute
   GifRoute: typeof GifRoute
+  PipRoute: typeof PipRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GifRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pip': {
+      id: '/pip'
+      path: '/pip'
+      fullPath: '/pip'
+      preLoaderRoute: typeof PipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   CarouselRoute: CarouselRoute,
   CollageRoute: CollageRoute,
   GifRoute: GifRoute,
+  PipRoute: PipRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
