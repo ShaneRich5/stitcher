@@ -2,8 +2,9 @@
 
 Stitcher is a free, browser-only image studio for social media creators. Its main tool builds
 seamless, swipeable carousels: you lay images across a continuous row of slides and export each
-slide as its own image. A second tool turns a sequence of images into a GIF or video, and a third
-stacks cut-out subjects into a short video collage.
+slide as its own image. A second tool turns a sequence of images into a GIF or video, a third
+stacks cut-out subjects into a short video collage, and a fourth hides each photo inside the next
+and pulls back through them in one video.
 
 Everything runs on your device. There's no account, no upload, no watermark and no paywall.
 
@@ -98,6 +99,34 @@ The landing page at `/` links to each tool.
 - **Export** as **MP4** (H.264) or WebM at 30 fps, in any of the carousel's formats (9:16 by
   default).
 - Phone layout uses the bottom dock, with Timing and Export tabs.
+
+### Photo in Photo (`/pip`)
+
+The nested-photo Reel: each photo hides in a window of the next one, and the camera pulls back
+from each photo to reveal the one around it, and on through them all (or zooms in the other way).
+
+- **Add photos**: drop, paste or pick several (HEIC included). They play in the order shown; drag
+  to reorder. Each photo keeps its own window and timing when it moves.
+- **Windows**: pause on a photo and drag its window on the preview, or drag a corner to resize it
+  (the window keeps the video's shape). Arrow keys move it, `+` and `-` resize it. Studio adds
+  Across / Down / Size sliders, Center, Reset and Apply to all; Quick has three sizes for every
+  window at once.
+- **Direction**: **Zoom out** (the default) pulls back from each photo to reveal it was inside the
+  next one; **Zoom in** goes through each window until the next photo fills the frame. Either way
+  the photos play in the order shown.
+- **Timing**: a hold on each photo and a zoom between photos, as Snappy / Steady / Slow presets or
+  set by hand, with Smooth, Fast start or Even easing. Any photo can have its own hold or zoom.
+- **Loop**: on by default, the last photo zooms back to the first, so the end meets the start. Off,
+  the video ends on the last photo.
+- **Shape and size** are set apart: any of the seven shared shapes (9:16 by default) at 1920, 1440,
+  1080, 720 or 480 pixels on the long side, so 1080 × 1920, 1920 × 1080 and 1080 × 1080 are all a
+  pick away, or a custom size in even pixels. Changing either keeps every window where it was.
+  Photos fill the frame (with a crop you can move) or show whole on a background color.
+- **Live preview** with play/pause, a scrubber and photo stepping; Studio adds a lane per photo
+  showing its hold and its zoom. Space plays and pauses, arrow keys step between photos.
+- **Export** as **MP4** (H.264) or WebM at 30 fps, at exactly the size chosen. On phones the
+  share sheet opens where the browser allows (Save to Photos), otherwise it downloads.
+- No music yet: export is silent, ready for a sound added on Instagram or TikTok.
 
 ---
 
