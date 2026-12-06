@@ -97,7 +97,7 @@ The landing page at `/` links to each tool.
 - **Photo strip**: drag to reorder the stack, remove a photo, retry a cutout that failed, or click a
   photo to jump to it.
 - **Live preview** with play/pause, a scrubber and photo stepping. Space plays and pauses, arrow
-  keys step between photos.
+  keys step between photos, Delete removes the selected photo.
 - **Export** as **MP4** (H.264) or WebM at 30 fps, in any of the carousel's formats (9:16 by
   default).
 - Phone layout uses the bottom dock, with Timing and Export tabs.
@@ -127,7 +127,8 @@ from each photo to reveal the one around it, and on through them all (or zooms i
   pick away, or a custom size in even pixels. Changing either keeps every window where it was.
   Photos fill the frame (with a crop you can move) or show whole on a background color.
 - **Live preview** with play/pause, a scrubber and photo stepping; Studio adds a lane per photo
-  showing its hold and its zoom. Space plays and pauses, arrow keys step between photos.
+  showing its hold and its zoom. Space plays and pauses, arrow keys step between photos, Delete
+  removes the selected photo.
 - **Export** as **MP4** (H.264) or WebM at 30 fps, at exactly the size chosen. On phones the
   share sheet opens where the browser allows (Save to Photos), otherwise it downloads.
 - No music yet: export is silent, ready for a sound added on Instagram or TikTok.
