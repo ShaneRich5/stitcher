@@ -35,6 +35,12 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # Crash reports (see src/lib/crash-reports.ts). A DSN only says where reports go; it isn't a secret.
+          VITE_SENTRY_DSN: https://63f98bb06e5883f1cde2dca620f32bdb@o379608.ingest.us.sentry.io/4512552113995776
+          VITE_SENTRY_RELEASE: ${{ github.sha }}
+          # Uploads source maps to Sentry. Without the secret the build makes no source maps.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

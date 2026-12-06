@@ -12,7 +12,7 @@ import {
   SUNSET_ART,
   type Rect,
 } from '../lib/samples'
-import { ReportIssueLink } from './app-nav'
+import { FeatureRequestLink, ReportIssueLink } from './app-nav'
 import { Icon } from './icons'
 
 type Props = {
@@ -76,7 +76,8 @@ export function ToolWelcome({ title, lede, chooseLabel, onFiles, onExample, prev
             <Link to={o.to}>{o.label}</Link>
           </span>
         ))}{' '}
-        tool. Something not working? <ReportIssueLink variant="text" />.
+        tool. Something not working? <ReportIssueLink variant="text" />. Have an idea?{' '}
+        <FeatureRequestLink variant="text" /> on GitHub.
       </p>
     </div>
   )

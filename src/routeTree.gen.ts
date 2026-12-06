@@ -14,6 +14,7 @@ import { Route as CarouselRouteImport } from './routes/carousel'
 import { Route as CollageRouteImport } from './routes/collage'
 import { Route as GifRouteImport } from './routes/gif'
 import { Route as PipRouteImport } from './routes/pip'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +41,11 @@ const PipRoute = PipRouteImport.update({
   path: '/pip',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/collage': typeof CollageRoute
   '/gif': typeof GifRoute
   '/pip': typeof PipRoute
+  '/privacy': typeof PrivacyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/collage': typeof CollageRoute
   '/gif': typeof GifRoute
   '/pip': typeof PipRoute
+  '/privacy': typeof PrivacyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,14 @@ export interface FileRoutesById {
   '/collage': typeof CollageRoute
   '/gif': typeof GifRoute
   '/pip': typeof PipRoute
+  '/privacy': typeof PrivacyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/carousel' | '/collage' | '/gif' | '/pip'
+  fullPaths: '/' | '/carousel' | '/collage' | '/gif' | '/pip' | '/privacy'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/carousel' | '/collage' | '/gif' | '/pip'
-  id: '__root__' | '/' | '/carousel' | '/collage' | '/gif' | '/pip'
+  to: '/' | '/carousel' | '/collage' | '/gif' | '/pip' | '/privacy'
+  id: '__root__' | '/' | '/carousel' | '/collage' | '/gif' | '/pip' | '/privacy'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +86,7 @@ export interface RootRouteChildren {
   CollageRoute: typeof CollageRoute
   GifRoute: typeof GifRoute
   PipRoute: typeof PipRoute
+  PrivacyRoute: typeof PrivacyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PipRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +142,7 @@ const rootRouteChildren: RootRouteChildren = {
   CollageRoute: CollageRoute,
   GifRoute: GifRoute,
   PipRoute: PipRoute,
+  PrivacyRoute: PrivacyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

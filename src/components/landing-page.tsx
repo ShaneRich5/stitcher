@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
-import { AppNav, ReportIssueLink } from './app-nav'
+import { AppNav, FeatureRequestLink, ReportIssueLink } from './app-nav'
 import { PanoramaScene } from './panorama-scene'
 
 const SLIDES = [0, 1, 2, 3]
@@ -195,6 +195,9 @@ export function LandingPage() {
               </li>
             ))}
           </ul>
+          <Link to="/privacy" className="landing-promise-more">
+            What’s sent when something breaks
+          </Link>
         </section>
       </main>
 
@@ -209,8 +212,12 @@ export function LandingPage() {
         </span>
         <span>A free image studio for the posts people swipe through.</span>
         <span className="landing-footer-report">
-          Something not working? <ReportIssueLink variant="text" />
+          Something not working? <ReportIssueLink variant="text" />. Have an idea?{' '}
+          <FeatureRequestLink variant="text" /> on GitHub.
         </span>
+        <Link to="/privacy" className="landing-footer-privacy">
+          Privacy
+        </Link>
       </footer>
     </>
   )

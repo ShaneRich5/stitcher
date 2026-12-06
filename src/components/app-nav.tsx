@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
-import { currentIssueContext, issueUrl } from '../lib/report-issue'
+import { currentIssueContext, featureRequestUrl, issueUrl } from '../lib/report-issue'
 import { Icon } from './icons'
 
 const links = [
@@ -47,6 +47,7 @@ export function AppNav({ actions, status, center }: Props) {
       {center ? <div className="app-nav-center">{center}</div> : null}
       <div className="app-nav-actions">
         {actions}
+        <FeatureRequestLink variant="icon" />
         <ReportIssueLink variant="icon" />
       </div>
     </nav>
@@ -72,6 +73,30 @@ export function ReportIssueLink({ variant }: { variant: 'icon' | 'text' }) {
   return variant === 'icon' ? (
     <a {...common} className="icon-btn app-nav-report" aria-label={`${label} on GitHub`} title={`${label} on GitHub`}>
       <Icon name="flag" size={16} />
+    </a>
+  ) : (
+    <a {...common}>{label}</a>
+  )
+}
+
+/**
+ * Opens a new GitHub issue in a new tab for a feature request or an improvement, saying which
+ * tool it came from.
+ */
+export function FeatureRequestLink({ variant }: { variant: 'icon' | 'text' }) {
+  const label = 'Request a feature or suggest an improvement'
+  const href = () => featureRequestUrl(currentIssueContext(window.location.pathname))
+  const common = {
+    href: href(),
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      e.currentTarget.href = href()
+    },
+  }
+  return variant === 'icon' ? (
+    <a {...common} className="icon-btn app-nav-report" aria-label={`${label} on GitHub`} title={`${label} on GitHub`}>
+      <Icon name="sparkle" size={16} />
     </a>
   ) : (
     <a {...common}>{label}</a>

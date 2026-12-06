@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { issueUrl, REPO_URL, toolAt, type IssueContext } from './report-issue'
+import { featureRequestUrl, issueUrl, REPO_URL, toolAt, type IssueContext } from './report-issue'
 
 const ctx: IssueContext = {
   tool: 'GIF',
@@ -33,6 +33,25 @@ describe('issueUrl', () => {
     const url = new URL(issueUrl({ ...ctx, tool: null, mode: null, page: '/stitcher/' }))
     expect(url.searchParams.get('title')).toBe('')
     expect(url.searchParams.get('body')).toContain('- Where: Home page')
+  })
+})
+
+describe('featureRequestUrl', () => {
+  it('opens a new issue labelled an enhancement, asking for the idea and what it’s for', () => {
+    const url = new URL(featureRequestUrl({ tool: 'GIF' }))
+    expect(`${url.origin}${url.pathname}`).toBe(`${REPO_URL}/issues/new`)
+    expect(url.searchParams.get('title')).toBe('GIF: ')
+    expect(url.searchParams.get('labels')).toBe('enhancement')
+    const body = url.searchParams.get('body')!
+    expect(body).toContain('**What would you like Stitcher to do, or do better?**')
+    expect(body).toContain('**What are you making, and how would this help?**')
+    expect(body).toContain('From: GIF')
+  })
+
+  it('says only where it came from: no browser or screen', () => {
+    const body = new URL(featureRequestUrl({ tool: null })).searchParams.get('body')!
+    expect(body).toContain('From: Home page')
+    expect(body).not.toMatch(/Browser|Screen|Build/)
   })
 })
 
