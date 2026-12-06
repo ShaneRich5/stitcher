@@ -570,6 +570,7 @@ export function GifMaker() {
               others={[
                 { to: '/carousel', label: 'Carousel' },
                 { to: '/collage', label: 'Collage' },
+                { to: '/pip', label: 'Photo in Photo' },
               ]}
             />
           )

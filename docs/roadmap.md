@@ -49,6 +49,7 @@ below link to their issue once one exists.
 | Save / reopen projects | ✅ | ✅ (autosaved locally; no explicit save/open UI yet) |
 | Platform presets | IG-centric | 7 formats: 4:5, 1:1, 3:4, 2:3, 9:16, 16:9, 1.91:1 |
 | GIF / MP4 from frames | ❌ | ✅ |
+| Photo in Photo (nested zoom Reel) | ❌ | ✅ (zoom in or out, windows per photo, any shape and size) |
 | Profile-grid slicing | partial | ✅ (up to 4 × 4 per slide) |
 | Free, no account, no watermark | ❌ | ✅ |
 
@@ -170,6 +171,12 @@ Open:
   autosave ([#1](https://github.com/ShaneRich5/stitcher/issues/1)). Still to do: export/import a
   `.stitcher` file, for backing up or moving a project between devices, and the same autosave for
   the GIF tool's frames.
+- ~~**Photo in Photo**~~: done. Each photo hidden in a window of the one before, and a zoom through
+  them all, in or out, looping or not, at any shape and size
+  ([#44](https://github.com/ShaneRich5/stitcher/issues/44)–[#48](https://github.com/ShaneRich5/stitcher/issues/48)).
+  Next: **beat matching**, landing each zoom on the music's beat
+  ([#49](https://github.com/ShaneRich5/stitcher/issues/49)), and lining the export up with
+  Instagram's own audio ([#50](https://github.com/ShaneRich5/stitcher/issues/50)).
 - A **PWA** so the app installs and works offline, which covers SCRL's mobile-app use case.
 
 ## Phase 4: native app (Expo)
