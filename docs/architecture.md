@@ -52,7 +52,10 @@ src/
                               output size and the bars / soft frame checks
     handoff.ts                Frames passed between tools in memory (carousel slides -> GIF tool)
     app-update.ts             Notices a replaced build (a lazy load 404s, or the live page names a newer one)
-    report-issue.ts           "Report an issue": a new GitHub issue with where, build, browser and screen
+    report-issue.ts           "Report an issue" and "Request a feature": new GitHub issues, filled in
+    crash-reports.ts          What a crash report holds (the privacy page's lists), the off switch, and
+                              toCrashReport, which builds every Sentry event from that list alone
+    sentry.ts                 Starts Sentry, errors only, when the build has a DSN and reports are on
     samples.ts                The GIF, Collage and Photo in Photo first-visit samples, drawn from assets/samples/*.svg
     first-use.ts              Whether this browser has been through a tool's example
     collage.ts                CollageDoc helpers, styles (the Instagram loop, or stacks whose photos fade
@@ -342,6 +345,29 @@ file counts as an image by its MIME type or, when the type is empty (Windows, so
 by its extension. HEIC decodes natively only in Safari; elsewhere it's converted to JPEG with
 heic2any, imported on first use (about 1.3 MB), and kept as a `File` with the original's date for
 the date stamp. If that fails, the message suggests exporting as JPEG or opening Stitcher in Safari.
+
+## Crash reports
+
+The deployed site reports errors to Sentry (`devcore-studios/stitcher`), and nothing else: no
+tracing, logs, replay, sessions, breadcrumbs or feedback. `sentry.ts` starts the SDK with only the
+integrations that catch errors and turns off its own data collection (user info, cookies, headers,
+query strings). Every event then goes through `toCrashReport`, which builds a new event from the
+fields in `CRASH_REPORT_FIELDS` (the error, the tool and mode, the page's path, the build, the user
+agent and the screen) rather than deleting from the SDK's, so anything a later SDK adds stays out.
+Error messages lose file names and blob/data/file URLs on the way. The privacy page (`/privacy`)
+renders the same lists, and `crash-reports.test.ts` checks the event against them.
+
+Crash reports are on unless someone turns them off on the privacy page (`stitcher.crashReports` in
+localStorage). Off at startup, Sentry is never initialized, so there's no request to it at all; off
+later, `beforeSend` drops everything.
+
+- **DSN:** `VITE_SENTRY_DSN`, set in the deploy workflow. Builds without it (local, tests, pull
+  requests) don't report. For local checks, put it in `.env.development.local` (git-ignored).
+- **Source maps:** with a `SENTRY_AUTH_TOKEN` repository secret, the deploy build makes hidden
+  source maps, uploads them with `@sentry/vite-plugin` and deletes them before publishing.
+- **Sentry project settings** the privacy page relies on: "Prevent storing of IP addresses" on, and
+  the advanced data scrubbing rule `[Remove] [Anything] from [$user.geo.**]`. Sentry works out a
+  location from the connection even when the SDK says not to store the IP.
 
 ## State
 

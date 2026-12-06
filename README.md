@@ -6,7 +6,9 @@ slide as its own image. A second tool turns a sequence of images into a GIF or v
 stacks cut-out subjects into a short video collage, and a fourth hides each photo inside the next
 and pulls back through them in one video.
 
-Everything runs on your device. There's no account, no upload, no watermark and no paywall.
+Everything runs on your device. There's no account, no upload, no watermark and no paywall. When
+something breaks, the live site sends an anonymous crash report, which anyone can turn off; the
+[privacy page](https://shanerich5.github.io/stitcher/privacy) lists exactly what's in one.
 
 **Live:** https://shanerich5.github.io/stitcher/
 

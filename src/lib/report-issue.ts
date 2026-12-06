@@ -48,6 +48,28 @@ export function issueUrl(ctx: IssueContext): string {
   return `${REPO_URL}/issues/new?${params}`
 }
 
+/**
+ * The new-issue page for a feature request or an improvement, from `ctx`. It asks for the idea and
+ * what it's for. Only where it came from is filled in: an idea doesn't need the browser or screen.
+ */
+export function featureRequestUrl(ctx: Pick<IssueContext, 'tool'>): string {
+  const body = [
+    '**What would you like Stitcher to do, or do better?**',
+    '',
+    '',
+    '**What are you making, and how would this help?**',
+    '',
+    '',
+    '**Anything else?** Examples, links or sketches of how it could look.',
+    '',
+    '',
+    '---',
+    `From: ${ctx.tool ?? 'Home page'}`,
+  ].join('\n')
+  const params = new URLSearchParams({ title: ctx.tool ? `${ctx.tool}: ` : '', body, labels: 'enhancement' })
+  return `${REPO_URL}/issues/new?${params}`
+}
+
 /** The tool a path (under the app's base) belongs to, if any. */
 export function toolAt(pathname: string): ToolId | null {
   const segment = pathname.replace(/\/+$/, '').split('/').pop() ?? ''
