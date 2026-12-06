@@ -105,7 +105,7 @@ CollageDoc { items, width, height, stepMs, backgroundDelayMs, fadeMs, holdEndMs,
 CollageItem { id, name, imageId, naturalWidth, naturalHeight, cutoutId: string | null, failed }
 
 PipDoc { items, width, height, fps, holdMs, transitionMs, direction: 'in' | 'out',
-         easing, loop, fit: 'cover' | 'contain', background, format }
+         easing, stutter?, loop, fit: 'cover' | 'contain', background, format }
 PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale },
           focusX?, focusY?, holdMs?, transitionMs? }
 ```
@@ -183,6 +183,10 @@ PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale }
   log scale (`scale ** eased progress`), so the move doesn't seem to speed up as it closes in. It
   starts on the held frame exactly and ends with the window filling the frame exactly, so the next
   hold follows without a jump; zooming out runs the same move backwards in the next photo's frame.
+- **Stutter.** `zoomProgress` turns a transition's linear progress into how far the zoom has got.
+  With `stutter` on (the default; only `false` turns it off) the transition splits into
+  `PIP_STUTTER_STEPS` equal beats: each moves a third of the way on the log scale, eased, in the
+  first `PIP_STUTTER_MOVE` of the beat, then holds still. Off, it's the easing alone.
 - **Drawing.** `drawPipFrame(ctx, doc, timeMs)` sets the camera's transform and draws the photo's
   frame, then, clipped to its window and scaled into it, the photo inside, and so on (a loop nests
   forever, so it stops at eight deep or once a window is under two pixels). It reads nothing but

@@ -18,6 +18,8 @@ import {
   PIP_MAX_SCALE,
   PIP_MIN_SCALE,
   PIP_PACES,
+  PIP_STUTTER_MOVE,
+  PIP_STUTTER_STEPS,
   pipDurationMs,
   pipPaceFor,
   pipPhaseAt,
@@ -29,6 +31,7 @@ import {
   windowContent,
   windowHost,
   windowOwner,
+  zoomProgress,
   type PipContext,
   type PipDoc,
   type PipItem,
@@ -60,9 +63,9 @@ const withItems = (n: number, patch: Partial<PipDoc> = {}): PipDoc => ({
 const toScreen = (view: PipView, px: number, py: number) => ({ x: (px - view.x) / view.m, y: (py - view.y) / view.m })
 
 describe('createPipDoc', () => {
-  it('starts as a 1080 × 1920, 30 fps MP4 that zooms out and loops', () => {
+  it('starts as a 1080 × 1920, 30 fps MP4 that zooms out with a stutter and loops', () => {
     const doc = createPipDoc()
-    expect(doc).toMatchObject({ width: 1080, height: 1920, fps: 30, format: 'mp4', direction: 'out', loop: true, items: [] })
+    expect(doc).toMatchObject({ width: 1080, height: 1920, fps: 30, format: 'mp4', direction: 'out', stutter: true, loop: true, items: [] })
     expect(dimensionError(doc.width, doc.height)).toBeNull()
   })
 
@@ -245,6 +248,47 @@ describe('ease', () => {
   })
 })
 
+describe('zoomProgress', () => {
+  const easings = ['linear', 'ease-out', 'ease-in-out'] as const
+
+  it('just eases when the stutter is off', () => {
+    for (const easing of easings)
+      for (const p of [0, 0.1, 0.33, 0.5, 0.9, 1]) expect(zoomProgress({ easing, stutter: false }, p)).toBe(ease(easing, p))
+  })
+
+  it('stutters unless it’s turned off, so older docs keep the default', () => {
+    expect(zoomProgress({ easing: 'linear' }, 0.1)).toBe(zoomProgress({ easing: 'linear', stutter: true }, 0.1))
+    expect(zoomProgress({ easing: 'linear' }, 0.1)).not.toBe(zoomProgress({ easing: 'linear', stutter: false }, 0.1))
+  })
+
+  for (const easing of easings) {
+    it(`stuttering (${easing}), moves in even bursts and sits still between them`, () => {
+      const doc = { easing, stutter: true }
+      expect(zoomProgress(doc, 0)).toBe(0)
+      expect(zoomProgress(doc, 1)).toBe(1)
+      expect(zoomProgress(doc, -1)).toBe(0)
+      expect(zoomProgress(doc, 2)).toBe(1)
+      const beat = 1 / PIP_STUTTER_STEPS
+      for (let k = 0; k < PIP_STUTTER_STEPS; k++) {
+        // Each burst covers an even share of the zoom, then holds there until the next beat.
+        expect(zoomProgress(doc, k * beat)).toBeCloseTo(k * beat, 9)
+        for (const f of [PIP_STUTTER_MOVE, (PIP_STUTTER_MOVE + 1) / 2, 0.999]) {
+          expect(zoomProgress(doc, (k + f) * beat)).toBeCloseTo((k + 1) * beat, 9)
+        }
+      }
+    })
+
+    it(`stuttering (${easing}), never steps backwards`, () => {
+      let previous = 0
+      for (let p = 0; p <= 1; p += 0.001) {
+        const z = zoomProgress({ easing, stutter: true }, p)
+        expect(z).toBeGreaterThanOrEqual(previous - 1e-12)
+        previous = z
+      }
+    })
+  }
+})
+
 describe('windows', () => {
   it('zooming in, each photo holds its own window onto the next', () => {
     const doc = withItems(3)
@@ -282,38 +326,40 @@ describe('pipViewAt', () => {
 
   for (const direction of ['in', 'out'] as const) {
     for (const easing of ['linear', 'ease-out', 'ease-in-out'] as const) {
-      it(`zooming ${direction} (${easing}), starts on the outgoing frame and ends with the window filling the frame`, () => {
-        const doc = make({ direction, easing })
-        for (let k = 0; k < 3; k++) {
-          const start = 1000 + k * 1500
-          const end = start + 500
-          const inset = insets[k]!
-          const host = windowHost(doc, k)!
-          const before = pipViewAt(doc, start - 1)!
-          const first = pipViewAt(doc, start)!
-          const last = pipViewAt(doc, end - 1e-6)!
-          const after = pipViewAt(doc, end)!
-          // Zooming in, the transition opens on photo k as held and closes on its window, filled.
-          const [held, filled] = direction === 'in' ? [first, last] : [last, first]
-          expect(held).toMatchObject({ scene: host })
-          expect(held.m).toBeCloseTo(1, 5)
-          expect(held.x).toBeCloseTo(0, 5)
-          expect(held.y).toBeCloseTo(0, 5)
-          const r = insetRect(inset, 1, 1)
-          expect(filled.scene).toBe(host)
-          expect(filled.m).toBeCloseTo(r.width, 5)
-          expect(filled.x).toBeCloseTo(r.x, 5)
-          expect(filled.y).toBeCloseTo(r.y, 5)
-          // The holds on either side are exact.
-          expect(before).toEqual({ scene: k, x: 0, y: 0, m: 1 })
-          expect(after).toEqual({ scene: (k + 1) % 3, x: 0, y: 0, m: 1 })
-        }
-      })
+      for (const stutter of [true, false]) {
+        it(`zooming ${direction} (${easing}${stutter ? ', stutter' : ''}), starts on the outgoing frame and ends with the window filling the frame`, () => {
+          const doc = make({ direction, easing, stutter })
+          for (let k = 0; k < 3; k++) {
+            const start = 1000 + k * 1500
+            const end = start + 500
+            const inset = insets[k]!
+            const host = windowHost(doc, k)!
+            const before = pipViewAt(doc, start - 1)!
+            const first = pipViewAt(doc, start)!
+            const last = pipViewAt(doc, end - 1e-6)!
+            const after = pipViewAt(doc, end)!
+            // Zooming in, the transition opens on photo k as held and closes on its window, filled.
+            const [held, filled] = direction === 'in' ? [first, last] : [last, first]
+            expect(held).toMatchObject({ scene: host })
+            expect(held.m).toBeCloseTo(1, 5)
+            expect(held.x).toBeCloseTo(0, 5)
+            expect(held.y).toBeCloseTo(0, 5)
+            const r = insetRect(inset, 1, 1)
+            expect(filled.scene).toBe(host)
+            expect(filled.m).toBeCloseTo(r.width, 5)
+            expect(filled.x).toBeCloseTo(r.x, 5)
+            expect(filled.y).toBeCloseTo(r.y, 5)
+            // The holds on either side are exact.
+            expect(before).toEqual({ scene: k, x: 0, y: 0, m: 1 })
+            expect(after).toEqual({ scene: (k + 1) % 3, x: 0, y: 0, m: 1 })
+          }
+        })
+      }
     }
   }
 
   it('keeps the window’s corners heading straight for the frame’s', () => {
-    const doc = make({ easing: 'linear' })
+    const doc = make({ easing: 'linear', stutter: false })
     const r = insetRect(insets[1]!, 1, 1)
     let previous = 0
     for (let t = 2500; t < 3000; t += 50) {
@@ -333,10 +379,21 @@ describe('pipViewAt', () => {
   })
 
   it('zooms at an even rate on a log scale when linear', () => {
-    const doc = make({ easing: 'linear' })
+    const doc = make({ easing: 'linear', stutter: false })
     const ms = [0, 0.25, 0.5, 0.75].map((p) => pipViewAt(doc, 1000 + p * 500)!.m)
     const ratios = ms.slice(1).map((m, i) => m / ms[i]!)
     for (const r of ratios) expect(r).toBeCloseTo(ratios[0]!, 9)
+  })
+
+  it('stuttering, pauses at even steps of the zoom on a log scale', () => {
+    const doc = make({ easing: 'ease-in-out', stutter: true })
+    const beatMs = 500 / PIP_STUTTER_STEPS
+    // The still part of each beat, the last being the end of the zoom.
+    const ms = [1, ...Array.from({ length: PIP_STUTTER_STEPS }, (_, k) => pipViewAt(doc, 1000 + (k + 0.9) * beatMs)!.m)]
+    expect(ms[ms.length - 1]).toBeCloseTo(insets[0]!.scale, 9)
+    for (let k = 1; k < ms.length; k++) expect(ms[k]! / ms[k - 1]!).toBeCloseTo(insets[0]!.scale ** (1 / PIP_STUTTER_STEPS), 9)
+    // And holds still within a pause.
+    expect(pipViewAt(doc, 1000 + 0.8 * beatMs)).toEqual(pipViewAt(doc, 1000 + 0.95 * beatMs))
   })
 
   it('closes the loop on the first photo, as it opened', () => {

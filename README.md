@@ -116,6 +116,8 @@ from each photo to reveal the one around it, and on through them all (or zooms i
   the photos play in the order shown.
 - **Timing**: a hold on each photo and a zoom between photos, as Snappy / Steady / Slow presets or
   set by hand, with Smooth, Fast start or Even easing. Any photo can have its own hold or zoom.
+- **Stutter**: on by default, each zoom moves in three quick bursts with a still beat between them;
+  the easing shapes every burst. Off, the zoom glides in one move.
 - **Loop**: on by default, the last photo zooms back to the first, so the end meets the start. Off,
   the video ends on the last photo.
 - **Shape and size** are set apart: any of the seven shared shapes (9:16 by default) at 1920, 1440,

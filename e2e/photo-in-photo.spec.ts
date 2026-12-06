@@ -168,6 +168,23 @@ test('shapes and sizes: landscape and portrait Full HD, square, and a custom siz
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('the zoom stutters by default, and Quick and Studio turn it off and on alike', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  const chip = page.getByRole('switch', { name: /Stutter/ })
+  await expect(chip).toHaveAttribute('aria-checked', 'true')
+  await chip.click()
+  await expect(chip).toHaveAttribute('aria-checked', 'false')
+  await expect(chip).toContainText('Stutter off')
+
+  await page.getByRole('button', { name: 'Studio', exact: true }).click()
+  const box = page.getByLabel('Stutter: the zoom moves in quick bursts')
+  await expect(box).not.toBeChecked()
+  await box.check()
+  await page.getByRole('button', { name: 'Quick', exact: true }).click()
+  await expect(page.getByRole('switch', { name: /Stutter/ })).toHaveAttribute('aria-checked', 'true')
+})
+
 const RED = [255, 0, 0]
 const GREEN = [0, 255, 0]
 const BLUE = [0, 0, 255]

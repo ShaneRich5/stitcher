@@ -150,6 +150,17 @@ export function PipQuick({
           <Icon name="restart" size={16} />
           Loop {doc.loop ? 'on' : 'off'}
         </button>
+        <button
+          type="button"
+          className="quick-chip"
+          role="switch"
+          aria-checked={doc.stutter !== false}
+          title="The zoom moves in quick bursts with a beat between them. Off, it glides in one move"
+          onClick={() => onPatch({ stutter: doc.stutter === false })}
+        >
+          <Icon name="bolt" size={16} />
+          Stutter {doc.stutter !== false ? 'on' : 'off'}
+        </button>
         {count ? (
           <button type="button" className="btn btn-quiet quick-start-over" onClick={onStartOver}>
             <Icon name="restart" size={16} />
