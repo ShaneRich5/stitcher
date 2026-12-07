@@ -83,10 +83,13 @@ test('import, skip what isn’t an image, reorder and remove, keeping each photo
       { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a photo') },
       await photo(page, 'two.png', '#00ff00'),
     ])
-  await expect(page.getByRole('status')).toContainText("notes.txt isn't an image")
+  // Slider outputs also have an implicit status role; target the import notification.
+  await expect(page.getByRole('status').filter({ hasText: "notes.txt isn't an image" })).toBeVisible()
   await expect(readout(page)).toHaveText(/^2 photos/)
   await expect(page.getByRole('button', { name: /Export MP4/ })).toBeEnabled()
 
+  // Use a deliberate centered 40% geometry fixture instead of the random import default.
+  await page.getByRole('button', { name: 'Center 40% wide' }).click()
   // Loop is off by default, so photo 1 has no window yet: loop it, and photo 1 hosts the last photo.
   await page.getByRole('switch', { name: 'Loop off' }).click()
   // Move the first photo's window with the keyboard, then reorder: it goes with the photo.
@@ -119,6 +122,7 @@ test('import, skip what isn’t an image, reorder and remove, keeping each photo
 test('drag a window and resize it from a corner, kept inside the frame', async ({ page }) => {
   await openEmpty(page)
   await addRedGreenBlue(page)
+  await page.getByRole('button', { name: 'Center 40% wide' }).click()
   // Loop is off by default, so photo 1 has no window until the loop hands the last photo to it.
   await page.getByRole('switch', { name: 'Loop off' }).click()
   await rows(page).nth(0).locator('.layer-row-main').click()
@@ -182,11 +186,64 @@ test('the zoom stutters by default, and Quick and Studio turn it off and on alik
   await expect(chip).toContainText('Stutter off')
 
   await page.getByRole('button', { name: 'Studio', exact: true }).click()
-  const box = page.getByLabel('Stutter: the zoom moves in quick bursts')
-  await expect(box).not.toBeChecked()
-  await box.check()
+  const style = page.getByLabel('Motion style')
+  await expect(style).toHaveValue('smooth')
+  await style.selectOption('frames')
   await page.getByRole('button', { name: 'Quick', exact: true }).click()
   await expect(page.getByRole('switch', { name: /Stutter/ })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('reference timing exposes frame controls in Quick and carries them into Studio', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  await expect(page.getByLabel('Motion style')).toHaveValue('frames')
+  await expect(page.getByLabel('Transition poses')).toHaveValue('6')
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('4')
+  await expect(page.getByLabel('Photo hold frames')).toHaveValue('6')
+  await page.getByLabel('Frames per pose').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('5')
+  await page.getByRole('button', { name: 'Studio', exact: true }).click()
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('5')
+  await page.getByRole('button', { name: 'Use reference timing' }).click()
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('4')
+})
+
+test('new windows start small off center, then support presets, bulk placement and selected-photo arrows', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  await rows(page).nth(1).locator('.layer-row-main').click()
+  await expect(page.getByLabel('Window size')).toHaveValue('0.14')
+  const x = page.getByLabel('Window across')
+  const y = page.getByLabel('Window down')
+  expect([await x.inputValue(), await y.inputValue()]).not.toEqual(['0.5', '0.5'])
+  await page.getByLabel('Move inset in photo 2').selectOption('center')
+  await expect(x).toHaveValue('0.5')
+  await rows(page).nth(1).locator('.layer-row-main').click()
+  await page.keyboard.press('ArrowRight')
+  await expect(x).toHaveValue('0.51')
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect(y).toHaveValue('0.55')
+  await page.getByRole('button', { name: 'Bulk edit' }).click()
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await page.getByLabel('Move selected insets').selectOption('bottom-right')
+  await expect(x).toHaveValue('0.78')
+  await expect(y).toHaveValue('0.78')
+  await rows(page).nth(2).locator('.layer-row-main').click()
+  await expect(x).toHaveValue('0.78')
+  await expect(y).toHaveValue('0.78')
+  await expect(page.getByLabel('Window size')).toHaveValue('0.14')
+})
+
+test('preview beat is opt-in and can be turned off', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  const beat = page.getByRole('button', { name: /Preview beat/ })
+  await expect(beat).toHaveAttribute('aria-pressed', 'false')
+  await beat.click()
+  await expect(beat).toHaveAttribute('aria-pressed', 'true')
+  await beat.click()
+  await expect(beat).toHaveAttribute('aria-pressed', 'false')
 })
 
 const RED = [255, 0, 0]
@@ -217,6 +274,7 @@ for (const direction of ['out', 'in'] as const) {
     test.setTimeout(120_000)
     await openEmpty(page)
     await addRedGreenBlue(page)
+    await page.getByRole('button', { name: 'Center 40% wide' }).click()
     await page.getByRole('button', { name: 'Studio', exact: true }).click()
     await page.getByRole('group', { name: 'Direction' }).getByRole('button', { name: direction === 'out' ? 'Zoom out' : 'Zoom in' }).click()
 

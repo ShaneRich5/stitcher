@@ -32,7 +32,7 @@ export function PipSequence({ doc, timeMs, durationMs, playing, selectedId, onTo
     <section className="sequence" aria-label="Sequence">
       <div className="sequence-head">
         <div className="sequence-transport" role="toolbar" aria-label="Playback">
-          <button type="button" className="icon-btn" aria-label="Previous photo" title="Previous photo (←)" onClick={() => onStep(-1)}>
+          <button type="button" className="icon-btn" aria-label="Previous photo" title="Previous photo" onClick={() => onStep(-1)}>
             <Icon name="chevron-left" size={16} />
           </button>
           <button
@@ -44,7 +44,7 @@ export function PipSequence({ doc, timeMs, durationMs, playing, selectedId, onTo
           >
             <Icon name={playing ? 'pause' : 'play'} size={16} />
           </button>
-          <button type="button" className="icon-btn" aria-label="Next photo" title="Next photo (→)" onClick={() => onStep(1)}>
+          <button type="button" className="icon-btn" aria-label="Next photo" title="Next photo" onClick={() => onStep(1)}>
             <Icon name="chevron-right" size={16} />
           </button>
         </div>

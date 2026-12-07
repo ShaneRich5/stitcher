@@ -65,11 +65,14 @@ export type PipDoc = {
   transitionMs: number
   direction: PipDirection
   easing: PipEasing
-  /**
-   * Zoom in a few quick bursts with a still beat between them, instead of one glide. On unless
-   * it's `false`, so a doc made before the option still stutters.
-   */
+  /** Stop motion or eased bursts instead of one glide. Off only when explicitly false. */
   stutter?: boolean
+  /** Frame-held stop motion is the default for new docs; older docs retain eased bursts. */
+  stutterStyle?: 'frames' | 'bursts'
+  /** Number of distinct intermediate poses, excluding the full-photo holds. */
+  stutterSteps?: number
+  /** Soft photographic shadow around nested windows. */
+  insetShadow?: boolean
   /** Close the sequence with a transition from the last photo back to the first. */
   loop: boolean
   fit: PipFit
@@ -100,17 +103,57 @@ export function defaultInset(): PipInset {
   return { x: 0.5, y: 0.5, scale: 0.4 }
 }
 
+export const INSET_PLACEMENTS = [
+  { id: 'top-left', label: 'Top left', x: 0.22, y: 0.22 },
+  { id: 'top', label: 'Top', x: 0.5, y: 0.22 },
+  { id: 'top-right', label: 'Top right', x: 0.78, y: 0.22 },
+  { id: 'left', label: 'Left', x: 0.22, y: 0.5 },
+  { id: 'center', label: 'Center', x: 0.5, y: 0.5 },
+  { id: 'right', label: 'Right', x: 0.78, y: 0.5 },
+  { id: 'bottom-left', label: 'Bottom left', x: 0.22, y: 0.78 },
+  { id: 'bottom', label: 'Bottom', x: 0.5, y: 0.78 },
+  { id: 'bottom-right', label: 'Bottom right', x: 0.78, y: 0.78 },
+] as const
+export type InsetPlacement = (typeof INSET_PLACEMENTS)[number]['id'] | 'varied'
+
+/** Stable per-photo variation, seeded once by the imported item's random UUID. */
+export function placeInset(inset: PipInset, placement: InsetPlacement, seed: string): PipInset {
+  const sides = INSET_PLACEMENTS.filter((p) => p.id !== 'center')
+  let hash = 2166136261
+  for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619)
+  const point = placement === 'varied' ? sides[(hash >>> 0) % sides.length]! : INSET_PLACEMENTS.find((p) => p.id === placement)!
+  return clampInset({ ...inset, x: point.x, y: point.y })
+}
+
+export function initialInset(seed: string): PipInset {
+  return placeInset({ x: 0.5, y: 0.5, scale: 0.14 }, 'varied', seed)
+}
+
+/** Reposition the windows shown in the selected host photos without changing size or timing. */
+export function placeWindows(doc: PipDoc, hostIds: readonly string[], placement: InsetPlacement): PipDoc {
+  const selected = new Set(hostIds)
+  const owners = new Set<number>()
+  doc.items.forEach((item, index) => {
+    const owner = windowOwner(doc, index)
+    if (selected.has(item.id) && owner !== null) owners.add(owner)
+  })
+  return { ...doc, items: doc.items.map((item, i) => owners.has(i) ? { ...item, inset: placeInset(item.inset, placement, item.id) } : item) }
+}
+
 export function createPipDoc(): PipDoc {
   return {
     items: [],
     width: 1080,
     height: 1920,
     fps: PIP_FPS,
-    holdMs: 700,
-    transitionMs: 1100,
+    holdMs: 200,
+    transitionMs: 800,
     direction: 'out',
     easing: 'ease-in-out',
     stutter: true,
+    stutterStyle: 'frames',
+    stutterSteps: 6,
+    insetShadow: true,
     // Off: a looping zoom-out can't open clean, since the first photo then hosts the last one's window.
     loop: false,
     fit: 'cover',
@@ -197,6 +240,33 @@ export function dimensionError(width: number, height: number): string | null {
 
 // ---------- timing ----------
 
+export function isFrameStutter(doc: Pick<PipDoc, 'stutter' | 'stutterStyle'>): boolean {
+  return doc.stutter !== false && doc.stutterStyle === 'frames'
+}
+
+export function stutterStepCount(doc: Pick<PipDoc, 'stutterSteps'>): number {
+  return clamp(Math.round(finite(doc.stutterSteps, 6)), 2, 12)
+}
+
+export function msToFrames(ms: number, fps: number): number {
+  return Math.max(0, Math.round(ms * fps / 1000))
+}
+
+export function framesToMs(frames: number, fps: number): number {
+  return frames * 1000 / fps
+}
+
+/** A hard initial reveal, then held logarithmically spaced poses. No interpolation within a pose. */
+export function frameStutterProgress(progress: number, steps: number, firstProgress = 0.30): number {
+  const p = clamp(finite(progress, 0), 0, 1)
+  if (p === 1) return 1
+  const n = stutterStepCount({ stutterSteps: steps })
+  const step = Math.min(n - 1, Math.floor(p * n + 1e-9))
+  const first = clamp(firstProgress, 0, 0.75)
+  // Larger early jumps and smaller late ones feel like hand-placed stop motion.
+  return first + (1 - first) * (step / n) ** 0.88
+}
+
 function timing(value: number | null | undefined, fallback: number): number {
   const v = value === null || value === undefined ? fallback : finite(value, fallback)
   return clamp(finite(v, 0), 0, PIP_MAX_TIMING_MS)
@@ -224,13 +294,17 @@ export type PipSegment =
 export function pipTimeline(doc: PipDoc): PipSegment[] {
   const segments: PipSegment[] = []
   let t = 0
+  const stepped = isFrameStutter(doc)
+  // Accumulate integer output frames for stop motion, not rounded millisecond deltas.
+  const units = (ms: number) => stepped ? msToFrames(ms, doc.fps) : ms
+  const time = (value: number) => stepped ? framesToMs(value, doc.fps) : value
   doc.items.forEach((_, i) => {
-    const hold = itemHoldMs(doc, i)
-    segments.push({ kind: 'hold', index: i, startMs: t, endMs: t + hold })
+    const hold = units(itemHoldMs(doc, i))
+    segments.push({ kind: 'hold', index: i, startMs: time(t), endMs: time(t + hold) })
     t += hold
     if (hasOutgoing(doc, i)) {
-      const length = itemTransitionMs(doc, i)
-      segments.push({ kind: 'transition', from: i, to: (i + 1) % doc.items.length, startMs: t, endMs: t + length })
+      const length = units(itemTransitionMs(doc, i))
+      segments.push({ kind: 'transition', from: i, to: (i + 1) % doc.items.length, startMs: time(t), endMs: time(t + length) })
       t += length
     }
   })
@@ -265,6 +339,8 @@ export function pipPhaseAt(doc: PipDoc, timeMs: number): PipPhase {
   let t = finite(timeMs, 0)
   if (doc.loop && duration > 0) t = ((t % duration) + duration) % duration
   else t = clamp(t, 0, duration)
+  // Preview, scrubbing, and export evaluate identical output-frame timestamps.
+  if (isFrameStutter(doc)) t = framesToMs(Math.floor(t * doc.fps / 1000 + 1e-9), doc.fps)
   const segment = segments.find((s) => t < s.endMs && s.endMs > s.startMs)
   if (!segment) {
     // At or past the end of a sequence that doesn't loop (or one with no length at all).
@@ -355,7 +431,9 @@ export function pipViewAt(doc: PipDoc, timeMs: number): PipView | null {
   const oy = inset.y - s / 2
   const px = ox / (1 - s)
   const py = oy / (1 - s)
-  const e = zoomProgress(doc, phase.progress)
+  // Aim for a visible first reveal (about 64% of the frame), rather than a tiny nudge.
+  const first = Math.min(0.65, Math.log(0.64) / Math.log(s))
+  const e = isFrameStutter(doc) ? frameStutterProgress(phase.progress, stutterStepCount(doc), first) : zoomProgress(doc, phase.progress)
   const zoomIn = doc.direction === 'in'
   const m = s ** (zoomIn ? e : 1 - e)
   return { scene: zoomIn ? phase.from : phase.to, x: px * (1 - m), y: py * (1 - m), m }
@@ -407,8 +485,9 @@ export function exportBlocker(doc: PipDoc, hasAsset: (imageId: string) => boolea
 
 type Pace = Pick<PipDoc, 'holdMs' | 'transitionMs'>
 
-/** Quick's paces. Steady is the default doc's timing. */
-export const PIP_PACES: { id: 'snappy' | 'steady' | 'slow'; label: string; hint: string; pace: Pace }[] = [
+/** Reference-style cadence: four-frame poses and six-frame full-photo holds at 30 fps. */
+export const PIP_PACES: { id: 'reference' | 'snappy' | 'steady' | 'slow'; label: string; hint: string; pace: Pace }[] = [
+  { id: 'reference', label: 'Reference', hint: '1.0 s a photo', pace: { holdMs: 200, transitionMs: 800 } },
   { id: 'snappy', label: 'Snappy', hint: '1.1 s a photo', pace: { holdMs: 400, transitionMs: 700 } },
   { id: 'steady', label: 'Steady', hint: '1.8 s a photo', pace: { holdMs: 700, transitionMs: 1100 } },
   { id: 'slow', label: 'Slow', hint: '2.9 s a photo', pace: { holdMs: 1200, transitionMs: 1700 } },
@@ -431,6 +510,7 @@ export const PIP_EASINGS: { id: PipEasing; label: string }[] = [
 export const INSET_PRESETS: { id: string; label: string; inset: PipInset }[] = [
   { id: 'center', label: 'Center', inset: { x: 0.5, y: 0.5, scale: 0.4 } },
   { id: 'small', label: 'Small', inset: { x: 0.5, y: 0.5, scale: 0.22 } },
+  { id: 'tiny', label: 'Tiny', inset: { x: 0.5, y: 0.5, scale: 0.14 } },
   { id: 'large', label: 'Large', inset: { x: 0.5, y: 0.5, scale: 0.6 } },
 ]
 
@@ -469,6 +549,15 @@ function drawScene(ctx: PipContext, doc: PipDoc, index: number, depth: number, s
   if (screenScale * inset.scale * Math.max(width, height) < 2) return
   const r = insetRect(inset, width, height)
   ctx.save()
+  // Layered soft shadow scales with the nested photo in both preview and export.
+  if (doc.insetShadow) {
+    const pad = Math.min(r.width, r.height) * 0.035
+    for (let i = 5; i >= 1; i--) {
+      const spread = pad * i / 5
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.065)'
+      ctx.fillRect(r.x - spread, r.y - spread + pad * 0.5, r.width + 2 * spread, r.height + 2 * spread)
+    }
+  }
   ctx.beginPath()
   ctx.rect(r.x, r.y, r.width, r.height)
   ctx.clip()

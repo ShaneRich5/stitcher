@@ -146,10 +146,10 @@ export async function makeCollageSample(width: number, height: number): Promise<
  * window somewhere different, so the example shows windows off-center and of different sizes.
  */
 export const PIP_SAMPLE_PHOTOS = [
-  { name: 'shore.jpg', pan: 0.05, friend: false, tone: 'none', inset: { x: 0.62, y: 0.4, scale: 0.34 } },
-  { name: 'meet.jpg', pan: 0.42, friend: true, tone: 'saturate(1.2)', inset: { x: 0.3, y: 0.32, scale: 0.3 } },
-  { name: 'ridge.jpg', pan: 0.7, friend: false, tone: 'hue-rotate(-14deg)', inset: { x: 0.5, y: 0.62, scale: 0.4 } },
-  { name: 'wave.jpg', pan: 0.95, friend: true, tone: 'brightness(0.9) saturate(1.2)', inset: { x: 0.68, y: 0.28, scale: 0.28 } },
+  { name: 'shore.jpg', pan: 0.05, friend: false, tone: 'none', inset: { x: 0.78, y: 0.4, scale: 0.14 } },
+  { name: 'meet.jpg', pan: 0.42, friend: true, tone: 'saturate(1.2)', inset: { x: 0.22, y: 0.32, scale: 0.15 } },
+  { name: 'ridge.jpg', pan: 0.7, friend: false, tone: 'hue-rotate(-14deg)', inset: { x: 0.73, y: 0.78, scale: 0.13 } },
+  { name: 'wave.jpg', pan: 0.95, friend: true, tone: 'brightness(0.9) saturate(1.2)', inset: { x: 0.28, y: 0.22, scale: 0.14 } },
 ] as const
 
 /** One Photo in Photo sample photo, `width` × `height`: the stretch of sunset, and the friend if they're in it. */
