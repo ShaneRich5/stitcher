@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyInsetToAll,
+  applyPhotoHolds,
   aspectPresetFor,
   clampInset,
   createPipDoc,
@@ -382,6 +383,19 @@ describe('inset placement', () => {
     expect(widths.at(-1)).toBeCloseTo(0.14, 5)
     const jumps = widths.slice(1).map((w, i) => widths[i]! - w)
     expect(jumps.every((j, i) => i === 0 || j < jumps[i - 1]!)).toBe(true)
+  })
+})
+
+describe('photo holds', () => {
+  it('extends selected holds, including the opening and ending photo, without changing transitions', () => {
+    const doc = { ...createPipDoc(), items: [item('a'), item('b'), item('c')] }
+    const next = applyPhotoHolds(doc, ['a', 'c'], 1500)
+    expect(next.items.map((i) => i.holdMs)).toEqual([1500, undefined, 1500])
+    expect(next.transitionMs).toBe(doc.transitionMs)
+    expect(next.items[0]!.inset).toBe(doc.items[0]!.inset)
+    expect(itemStartMs(next, 1)).toBe(2300)
+    expect(pipDurationMs(next)).toBe(4800)
+    expect(pipDurationMs(applyPhotoHolds(next, ['a', 'c'], null))).toBe(pipDurationMs(doc))
   })
 })
 

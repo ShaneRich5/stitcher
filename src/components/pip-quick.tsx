@@ -177,7 +177,7 @@ export function PipQuick({
 
       {count ? (
         <>
-          <div className="collage-quick">
+          <div className="collage-quick pip-quick-layout">
             <div className="collage-quick-player">
               <div className="collage-stage pip-stage" data-guide="player" style={{ '--ratio': doc.width / doc.height } as CSSProperties}>
                 {player}
@@ -208,8 +208,8 @@ export function PipQuick({
               </div>
             </div>
 
-            <div className="collage-quick-side">
-              <section className="quick-card" aria-labelledby="photos-heading" data-guide="photos">
+            <div className="collage-quick-side pip-quick-side">
+              <section className="quick-card pip-photos-card" aria-labelledby="photos-heading" data-guide="photos">
                 <div className="quick-card-head">
                   <h2 id="photos-heading">Your photos</h2>
                   <span>

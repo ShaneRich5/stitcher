@@ -19,6 +19,8 @@ import {
   PIP_MIN_SCALE,
   PIP_MIN_SIDE,
   PIP_PACES,
+  PIP_HOLD_PRESETS,
+  PIP_MAX_TIMING_MS,
   pipDurationMs,
   pipPaceFor,
   sizeFor,
@@ -261,6 +263,16 @@ export function PipFrameMotionFields({ doc, onPatch }: { doc: PipDoc; onPatch: (
           <option value="bursts">Eased bursts (classic)</option>
         </select>
       </label>
+      <div className="pip-default-hold">
+        <label className="range-field">
+          <span>Default photo hold</span>
+          <select aria-label="Default photo hold" value={PIP_HOLD_PRESETS.some((p) => p.ms === doc.holdMs) ? String(doc.holdMs) : ''} onChange={(e) => { if (e.target.value) onPatch({ holdMs: Number(e.target.value) }) }}>
+            <option value="">Custom duration</option>
+            {PIP_HOLD_PRESETS.map((p) => <option key={p.ms} value={p.ms}>{p.label}</option>)}
+          </select>
+        </label>
+        <p className="inspector-note">Time each full photo stays visible, independent of its transition. Set individual holds in the photo menu.</p>
+      </div>
       {mode === 'frames' ? (
         <>
           <label className="range-field">
@@ -278,8 +290,8 @@ export function PipFrameMotionFields({ doc, onPatch }: { doc: PipDoc; onPatch: (
           </label>
           <label className="range-field">
             <span>Photo hold</span>
-            <input aria-label="Photo hold frames" type="range" min={0} max={Math.max(60, msToFrames(doc.holdMs, doc.fps))} step={1} value={msToFrames(doc.holdMs, doc.fps)} onChange={(e) => onPatch({ holdMs: framesToMs(Number(e.target.value), doc.fps) })} />
-            <output>{msToFrames(doc.holdMs, doc.fps)}f</output>
+            <input aria-label="Photo hold frames" type="range" min={0} max={Math.max(60, msToFrames(PIP_MAX_TIMING_MS, doc.fps))} step={1} value={msToFrames(doc.holdMs, doc.fps)} onChange={(e) => onPatch({ holdMs: framesToMs(Number(e.target.value), doc.fps) })} />
+            <output>{msToFrames(doc.holdMs, doc.fps)}f · {seconds(doc.holdMs)}</output>
           </label>
           <button type="button" className="btn btn-outline" onClick={() => onPatch({ stutter: true, stutterStyle: 'frames', stutterSteps: 6, holdMs: framesToMs(6, doc.fps), transitionMs: framesToMs(24, doc.fps), direction: 'out' })}>Use reference timing</button>
           <p className="inspector-note">At {doc.fps} fps, try 4–5 frames per pose. Each pose stays still before the next hard jump. Per-photo timing overrides still take precedence.</p>
@@ -415,7 +427,7 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
         title="How long this photo sits still in full"
         value={selected.holdMs}
         fallback={itemHoldMs(doc, index)}
-        max={5000}
+        max={PIP_MAX_TIMING_MS}
         onChange={(v) => onPatchItem(selected.id, { holdMs: v })}
       />
       {hasOutgoing(doc, index) ? (
@@ -501,7 +513,7 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
       </div>
       <label className="range-field" title="How long each photo sits still in full">
         <span>Hold</span>
-        <input type="range" min={0} max={5000} step={50} value={doc.holdMs} onChange={(e) => onPatch({ holdMs: Number(e.target.value) })} />
+        <input type="range" min={0} max={PIP_MAX_TIMING_MS} step={50} value={doc.holdMs} onChange={(e) => onPatch({ holdMs: Number(e.target.value) })} />
         <output>{seconds(doc.holdMs)}</output>
       </label>
       <label className="range-field" title="How long each zoom from one photo to the next takes">
