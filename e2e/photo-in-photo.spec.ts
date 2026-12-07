@@ -83,7 +83,8 @@ test('import, skip what isn’t an image, reorder and remove, keeping each photo
       { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a photo') },
       await photo(page, 'two.png', '#00ff00'),
     ])
-  await expect(page.getByRole('status')).toContainText("notes.txt isn't an image")
+  // Slider outputs also have an implicit status role; target the import notification.
+  await expect(page.getByRole('status').filter({ hasText: "notes.txt isn't an image" })).toBeVisible()
   await expect(readout(page)).toHaveText(/^2 photos/)
   await expect(page.getByRole('button', { name: /Export MP4/ })).toBeEnabled()
 
