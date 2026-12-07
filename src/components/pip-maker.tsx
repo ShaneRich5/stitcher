@@ -48,7 +48,7 @@ const GUIDE: GuideStep[] = [
   {
     target: 'player',
     title: 'This is an example',
-    body: 'Four photos, each hidden in a window of the next. The camera pulls back from each one to reveal the photo around it, and it loops.',
+    body: 'Four photos, each hidden in a window of the next. The camera pulls back from each one to reveal the photo around it.',
   },
   {
     target: 'photos',
