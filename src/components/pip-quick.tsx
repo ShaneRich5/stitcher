@@ -42,7 +42,7 @@ function seconds(ms: number): string {
 function QuickSettings({ title, summary, guide, children }: { title: string; summary: string; guide?: string; children: ReactNode }) {
   return (
     <details className="quick-panel pip-quick-settings" data-guide={guide}>
-      <summary>
+      <summary onKeyDown={(e) => { if (e.key === ' ') e.stopPropagation() }}>
         <strong>{title}</strong>
         <span>{summary}</span>
         <span className="pip-disclosure-chevron" aria-hidden="true">⌄</span>
