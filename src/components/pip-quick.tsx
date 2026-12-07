@@ -5,6 +5,7 @@ import { FORMAT_PRESETS } from '../lib/platform-presets'
 import { PhotoThumb } from './collage-photos'
 import { Icon } from './icons'
 import { PipFrameMotionFields } from './pip-inspector'
+import { PipBackgroundFields } from './pip-background'
 
 type Props = {
   doc: PipDoc
@@ -145,6 +146,15 @@ export function PipQuick({
             </button>
           ))}
         </div>
+        <details className="pip-background-menu">
+          <summary className="quick-chip" onKeyDown={(e) => { if (e.key === ' ') e.stopPropagation() }}>
+            <span className="pip-background-dot" style={{ background: doc.background }} aria-hidden="true" />
+            Background
+          </summary>
+          <div className="pip-background-popover">
+            <PipBackgroundFields doc={doc} selected={selected} onPatch={onPatch} showFit />
+          </div>
+        </details>
         <button
           type="button"
           className="quick-chip"
