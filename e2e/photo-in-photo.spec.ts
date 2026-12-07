@@ -25,6 +25,10 @@ async function photo(page: Page, name: string, color: string, width = 800, heigh
 
 const readout = (page: Page) => page.locator('.nav-readout')
 const rows = (page: Page) => page.locator('.photo-rows li')
+async function openQuickSettings(page: Page, title: string) {
+  const details = page.locator('.pip-quick-settings').filter({ has: page.locator('summary strong', { hasText: title }) })
+  if (await details.getAttribute('open') === null) await details.locator('summary').click()
+}
 
 /** Skip the example, so the tool opens on its landing page in Quick. */
 async function openEmpty(page: Page) {
@@ -89,6 +93,7 @@ test('import, skip what isn’t an image, reorder and remove, keeping each photo
   await expect(page.getByRole('button', { name: /Export MP4/ })).toBeEnabled()
 
   // Use a deliberate centered 40% geometry fixture instead of the random import default.
+  await openQuickSettings(page, 'Windows')
   await page.getByRole('button', { name: 'Center 40% wide' }).click()
   // Loop is off by default, so photo 1 has no window yet: loop it, and photo 1 hosts the last photo.
   await page.getByRole('switch', { name: 'Loop off' }).click()
@@ -122,6 +127,7 @@ test('import, skip what isn’t an image, reorder and remove, keeping each photo
 test('drag a window and resize it from a corner, kept inside the frame', async ({ page }) => {
   await openEmpty(page)
   await addRedGreenBlue(page)
+  await openQuickSettings(page, 'Windows')
   await page.getByRole('button', { name: 'Center 40% wide' }).click()
   // Loop is off by default, so photo 1 has no window until the loop hands the last photo to it.
   await page.getByRole('switch', { name: 'Loop off' }).click()
@@ -196,6 +202,7 @@ test('the zoom stutters by default, and Quick and Studio turn it off and on alik
 test('reference timing exposes frame controls in Quick and carries them into Studio', async ({ page }) => {
   await openEmpty(page)
   await addRedGreenBlue(page)
+  await openQuickSettings(page, 'Motion')
   await expect(page.getByLabel('Motion style')).toHaveValue('frames')
   await expect(page.getByLabel('Transition poses')).toHaveValue('6')
   await expect(page.getByLabel('Frames per pose')).toHaveValue('4')
@@ -213,6 +220,7 @@ test('new windows start small off center, then support presets, bulk placement a
   await openEmpty(page)
   await addRedGreenBlue(page)
   await rows(page).nth(1).locator('.layer-row-main').click()
+  await openQuickSettings(page, 'Windows')
   await expect(page.getByLabel('Window size')).toHaveValue('0.14')
   const x = page.getByLabel('Window across')
   const y = page.getByLabel('Window down')
@@ -247,6 +255,7 @@ test('photo menu can extend one hold, reset it, or set holds in bulk without cha
   await expect(rows(page).nth(0)).toContainText('1.75s hold')
   await page.getByLabel('Hold photo 1').selectOption('default')
   await expect(rows(page).nth(0)).toContainText('0.2s hold')
+  await openQuickSettings(page, 'Motion')
   await page.getByLabel('Default photo hold').selectOption('1000')
   await expect(readout(page)).toContainText('4.6s')
   await expect(page.getByLabel('Frames per pose')).toHaveValue('4')
@@ -296,7 +305,8 @@ for (const direction of ['out', 'in'] as const) {
     test.setTimeout(120_000)
     await openEmpty(page)
     await addRedGreenBlue(page)
-    await page.getByRole('button', { name: 'Center 40% wide' }).click()
+    await openQuickSettings(page, 'Windows')
+  await page.getByRole('button', { name: 'Center 40% wide' }).click()
     await page.getByRole('button', { name: 'Studio', exact: true }).click()
     await page.getByRole('group', { name: 'Direction' }).getByRole('button', { name: direction === 'out' ? 'Zoom out' : 'Zoom in' }).click()
 
@@ -394,4 +404,21 @@ test('loop is off by default, and turning it on explains the window in photo 1',
   await expect(page.getByText('Photo 1 shows photo 3 inside')).toHaveCount(0)
   await loop.check()
   await expect(page.getByText('Photo 1 shows photo 3 inside, so the end meets the start.')).toBeVisible()
+})
+
+
+test('Quick settings start collapsed and summarize changes without shrinking the photo list', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  const settings = page.locator('.pip-quick-settings')
+  await expect(settings).toHaveCount(3)
+  await expect(page.locator('.pip-quick-settings[open]')).toHaveCount(0)
+  await expect(page.locator('.pip-photos-card')).toBeVisible()
+  const motion = settings.filter({ has: page.locator('summary strong', { hasText: 'Motion' }) })
+  await expect(motion.locator('summary')).toContainText('4 frames/pose')
+  await motion.locator('summary').click()
+  await page.getByLabel('Motion style').selectOption('smooth')
+  await motion.locator('summary').click()
+  await expect(motion.locator('summary')).toContainText('Smooth zoom')
+  await expect(rows(page)).toHaveCount(3)
 })

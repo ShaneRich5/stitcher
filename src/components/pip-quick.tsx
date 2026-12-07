@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { IMAGE_ACCEPT, listFiles } from '../lib/load-image'
-import { aspectPresetFor, clampInset, INSET_PRESETS, PIP_PACES, pipPaceFor, sizeFor, windowOwner, type PipDoc, type PipInset, type PipItem } from '../lib/pip'
+import { aspectPresetFor, clampInset, INSET_PRESETS, isFrameStutter, msToFrames, stutterStepCount, PIP_PACES, pipPaceFor, sizeFor, windowOwner, type PipDoc, type PipInset, type PipItem } from '../lib/pip'
 import { FORMAT_PRESETS } from '../lib/platform-presets'
 import { PhotoThumb } from './collage-photos'
 import { Icon } from './icons'
@@ -36,6 +36,20 @@ const SPREAD = [10, 14, 22, 32]
 
 function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`
+}
+
+/** Native disclosure keeps the settings discoverable with mouse, keyboard and touch. */
+function QuickSettings({ title, summary, guide, children }: { title: string; summary: string; guide?: string; children: ReactNode }) {
+  return (
+    <details className="quick-panel pip-quick-settings" data-guide={guide}>
+      <summary>
+        <strong>{title}</strong>
+        <span>{summary}</span>
+        <span className="pip-disclosure-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div className="pip-settings-body">{children}</div>
+    </details>
+  )
 }
 
 /** Quick: the video playing, its photos, a direction, pace and window size, and the selected photo's actions. */
@@ -76,6 +90,11 @@ export function PipQuick({
   const owner = index >= 0 ? windowOwner(doc, index) : null
   const ownerItem = owner === null ? null : doc.items[owner]!
   const inset = ownerItem ? clampInset(ownerItem.inset) : null
+  const motionSummary = doc.stutter === false ? 'Smooth zoom' : isFrameStutter(doc)
+    ? `Stop motion · ${stutterStepCount(doc)} poses · ${Number((msToFrames(doc.transitionMs, doc.fps) / stutterStepCount(doc)).toFixed(1))} frames/pose`
+    : 'Classic stutter'
+  const widths = doc.items.map((item) => Math.round(clampInset(item.inset).scale * 100))
+  const widthSummary = widths.every((w) => w === widths[0]) ? `${widths[0] ?? 0}%` : `${Math.min(...widths)}–${Math.max(...widths)}%`
   const patchInset = (patch: Partial<PipInset>) => {
     if (ownerItem && inset) onPatchItem(ownerItem.id, { inset: clampInset({ ...inset, ...patch }) })
   }
@@ -219,11 +238,7 @@ export function PipQuick({
                 {photos}
               </section>
 
-              <section className="quick-panel" aria-labelledby="pace-heading" data-guide="pace">
-                <div className="quick-panel-head">
-                  <h2 id="pace-heading">Pace</h2>
-                  <span>{pace ? 'How long each photo gets.' : 'Custom timing. Pick a preset to reset it.'}</span>
-                </div>
+              <QuickSettings title="Pace" guide="pace" summary={`${PIP_PACES.find((p) => p.id === pace)?.label ?? 'Custom'} · ${seconds(doc.holdMs)} hold · ${seconds(doc.transitionMs)} move`}>
                 <div className="quick-tiles">
                   {PIP_PACES.map((p, i) => (
                     <button key={p.id} type="button" className="quick-tile" aria-pressed={pace === p.id} onClick={() => onPatch(p.pace)}>
@@ -237,18 +252,13 @@ export function PipQuick({
                     </button>
                   ))}
                 </div>
-              </section>
+              </QuickSettings>
 
-              <section className="quick-panel" aria-labelledby="motion-heading">
-                <div className="quick-panel-head"><h2 id="motion-heading">Motion</h2><span>Fine-tune the stop-motion rhythm.</span></div>
+              <QuickSettings title="Motion" summary={motionSummary}>
                 <PipFrameMotionFields doc={doc} onPatch={onPatch} />
-              </section>
+              </QuickSettings>
 
-              <section className="quick-panel" aria-labelledby="window-heading" data-guide="window">
-                <div className="quick-panel-head">
-                  <h2 id="window-heading">Windows</h2>
-                  <span>{windowPreset ? 'Every photo’s window. Pause to drag one into place.' : 'Placed by hand. Pick one to line them all up again.'}</span>
-                </div>
+              <QuickSettings title="Windows" guide="window" summary={`${widthSummary} wide · ${windowPreset?.label ?? 'Custom placement'} · Shadow ${doc.insetShadow ? 'on' : 'off'}`}>
                 <div className="quick-tiles">
                   {INSET_PRESETS.map((p) => (
                     <button
@@ -292,7 +302,7 @@ export function PipQuick({
                     </>
                   ) : <p className="inspector-note">Select a photo containing an inset to position it.</p>}
                 </div>
-              </section>
+              </QuickSettings>
             </div>
           </div>
 
