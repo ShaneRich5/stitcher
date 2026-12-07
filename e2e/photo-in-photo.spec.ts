@@ -182,11 +182,27 @@ test('the zoom stutters by default, and Quick and Studio turn it off and on alik
   await expect(chip).toContainText('Stutter off')
 
   await page.getByRole('button', { name: 'Studio', exact: true }).click()
-  const box = page.getByLabel('Stutter: the zoom moves in quick bursts')
-  await expect(box).not.toBeChecked()
-  await box.check()
+  const style = page.getByLabel('Motion style')
+  await expect(style).toHaveValue('smooth')
+  await style.selectOption('frames')
   await page.getByRole('button', { name: 'Quick', exact: true }).click()
   await expect(page.getByRole('switch', { name: /Stutter/ })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('reference timing exposes frame controls in Quick and carries them into Studio', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  await expect(page.getByLabel('Motion style')).toHaveValue('frames')
+  await expect(page.getByLabel('Transition poses')).toHaveValue('6')
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('3')
+  await expect(page.getByLabel('Photo hold frames')).toHaveValue('6')
+  await page.getByLabel('Frames per pose').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('4')
+  await page.getByRole('button', { name: 'Studio', exact: true }).click()
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('4')
+  await page.getByRole('button', { name: 'Use reference timing' }).click()
+  await expect(page.getByLabel('Frames per pose')).toHaveValue('3')
 })
 
 const RED = [255, 0, 0]

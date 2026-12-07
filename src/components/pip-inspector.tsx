@@ -5,6 +5,10 @@ import {
   defaultInset,
   dimensionError,
   hasOutgoing,
+  framesToMs,
+  isFrameStutter,
+  msToFrames,
+  stutterStepCount,
   itemHoldMs,
   itemStartMs,
   itemTransitionMs,
@@ -238,6 +242,53 @@ function OverrideField({
 }
 
 /** Studio's inspector: the window in this photo, this photo's timing and crop, then the whole video's motion. */
+/** Shared by Quick and Studio so the frame cadence is never hidden behind a mode switch. */
+export function PipFrameMotionFields({ doc, onPatch }: { doc: PipDoc; onPatch: (patch: Partial<PipDoc>) => void }) {
+  const steps = stutterStepCount(doc)
+  const transitionFrames = msToFrames(doc.transitionMs, doc.fps)
+  const perPose = transitionFrames / steps
+  const mode = doc.stutter === false ? 'smooth' : isFrameStutter(doc) ? 'frames' : 'bursts'
+  return (
+    <div className="inspector-fields">
+      <label className="range-field">
+        <span>Motion style</span>
+        <select aria-label="Motion style" value={mode} onChange={(e) => {
+          const style = e.target.value
+          onPatch(style === 'smooth' ? { stutter: false } : { stutter: true, stutterStyle: style === 'frames' ? 'frames' : 'bursts' })
+        }}>
+          <option value="frames">Stop motion</option>
+          <option value="smooth">Smooth zoom</option>
+          <option value="bursts">Eased bursts (classic)</option>
+        </select>
+      </label>
+      {mode === 'frames' ? (
+        <>
+          <label className="range-field">
+            <span>Poses</span>
+            <input aria-label="Transition poses" type="range" min={2} max={12} step={1} value={steps} onChange={(e) => {
+              const next = Number(e.target.value)
+              onPatch({ stutterSteps: next, transitionMs: framesToMs(next * Math.max(1, Math.round(perPose)), doc.fps) })
+            }} />
+            <output>{steps}</output>
+          </label>
+          <label className="range-field">
+            <span>Frames / pose</span>
+            <input aria-label="Frames per pose" type="range" min={1} max={Math.max(12, Math.ceil(perPose))} step={1} value={Math.max(1, Math.round(perPose))} onChange={(e) => onPatch({ transitionMs: framesToMs(steps * Number(e.target.value), doc.fps) })} />
+            <output>{Number.isInteger(perPose) ? perPose : `${Math.floor(perPose)}–${Math.ceil(perPose)}`}</output>
+          </label>
+          <label className="range-field">
+            <span>Photo hold</span>
+            <input aria-label="Photo hold frames" type="range" min={0} max={Math.max(60, msToFrames(doc.holdMs, doc.fps))} step={1} value={msToFrames(doc.holdMs, doc.fps)} onChange={(e) => onPatch({ holdMs: framesToMs(Number(e.target.value), doc.fps) })} />
+            <output>{msToFrames(doc.holdMs, doc.fps)}f</output>
+          </label>
+          <button type="button" className="btn btn-outline" onClick={() => onPatch({ stutter: true, stutterStyle: 'frames', stutterSteps: 6, holdMs: framesToMs(6, doc.fps), transitionMs: framesToMs(18, doc.fps), direction: 'out' })}>Use reference timing</button>
+          <p className="inspector-note">At {doc.fps} fps, each pose stays still before the next hard jump. Per-photo timing overrides still take precedence.</p>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
 export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatchItem, onInsetToAll, onMove, onRemove, photos }: Props) {
   const n = doc.items.length
   const index = selected ? doc.items.indexOf(selected) : -1
@@ -461,7 +512,8 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
         />
         <output>{seconds(doc.transitionMs)}</output>
       </label>
-      <div className="segmented inspector-fit" role="group" aria-label="Easing">
+      <PipFrameMotionFields doc={doc} onPatch={onPatch} />
+      {!isFrameStutter(doc) ? <div className="segmented inspector-fit" role="group" aria-label="Easing">
         {PIP_EASINGS.map((e) => (
           <button
             key={e.id}
@@ -473,11 +525,7 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
             {e.label}
           </button>
         ))}
-      </div>
-      <label className="pip-override-toggle" title="Off, each zoom glides in one move">
-        <input type="checkbox" checked={doc.stutter !== false} onChange={(e) => onPatch({ stutter: e.target.checked })} />
-        Stutter: the zoom moves in quick bursts
-      </label>
+      </div> : null}
       <label className="pip-override-toggle">
         <input type="checkbox" checked={doc.loop} aria-describedby={doc.direction === 'out' && doc.loop && doc.items.length >= 2 ? 'pip-loop-hint' : undefined} onChange={(e) => onPatch({ loop: e.target.checked })} />
         Loop: the last photo leads back to the first

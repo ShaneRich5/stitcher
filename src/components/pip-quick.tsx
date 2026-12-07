@@ -4,6 +4,7 @@ import { aspectPresetFor, clampInset, INSET_PRESETS, PIP_PACES, pipPaceFor, size
 import { FORMAT_PRESETS } from '../lib/platform-presets'
 import { PhotoThumb } from './collage-photos'
 import { Icon } from './icons'
+import { PipFrameMotionFields } from './pip-inspector'
 
 type Props = {
   doc: PipDoc
@@ -31,7 +32,7 @@ type Props = {
 /** The formats Quick offers: Reels, portrait and square posts, and landscape video. */
 const QUICK_FORMATS = ['story', 'portrait', 'square', 'wide']
 /** How far apart the three cards on each pace tile sit, tighter as it gets faster. */
-const SPREAD = [14, 22, 32]
+const SPREAD = [10, 14, 22, 32]
 
 function seconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)} s`
@@ -155,7 +156,7 @@ export function PipQuick({
           className="quick-chip"
           role="switch"
           aria-checked={doc.stutter !== false}
-          title="The zoom moves in quick bursts with a beat between them. Off, it glides in one move"
+          title="Toggle stop motion or eased bursts. Off, the zoom glides in one move"
           onClick={() => onPatch({ stutter: doc.stutter === false })}
         >
           <Icon name="bolt" size={16} />
@@ -216,7 +217,7 @@ export function PipQuick({
               <section className="quick-panel" aria-labelledby="pace-heading" data-guide="pace">
                 <div className="quick-panel-head">
                   <h2 id="pace-heading">Pace</h2>
-                  <span>{pace ? 'How long each photo gets.' : 'Timing set in Studio. Pick one to go back to a preset.'}</span>
+                  <span>{pace ? 'How long each photo gets.' : 'Custom timing. Pick a preset to reset it.'}</span>
                 </div>
                 <div className="quick-tiles">
                   {PIP_PACES.map((p, i) => (
@@ -231,6 +232,11 @@ export function PipQuick({
                     </button>
                   ))}
                 </div>
+              </section>
+
+              <section className="quick-panel" aria-labelledby="motion-heading">
+                <div className="quick-panel-head"><h2 id="motion-heading">Motion</h2><span>Fine-tune the stop-motion rhythm.</span></div>
+                <PipFrameMotionFields doc={doc} onPatch={onPatch} />
               </section>
 
               <section className="quick-panel" aria-labelledby="window-heading" data-guide="window">

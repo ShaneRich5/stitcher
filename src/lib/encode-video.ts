@@ -160,7 +160,7 @@ export async function encodeTimelineVideo(
 ): Promise<Blob> {
   const width = Math.max(2, Math.round(opts.width) - (Math.round(opts.width) % 2))
   const height = Math.max(2, Math.round(opts.height) - (Math.round(opts.height) % 2))
-  const frameCount = Math.max(1, Math.ceil((opts.durationMs / 1000) * opts.fps))
+  const frameCount = Math.max(1, Math.ceil((opts.durationMs / 1000) * opts.fps - 1e-9))
   const keyEvery = Math.max(1, Math.round(opts.fps * 2))
 
   const video = await openVideo(format, width, height, opts.fps)
