@@ -281,8 +281,8 @@ export function PipFrameMotionFields({ doc, onPatch }: { doc: PipDoc; onPatch: (
             <input aria-label="Photo hold frames" type="range" min={0} max={Math.max(60, msToFrames(doc.holdMs, doc.fps))} step={1} value={msToFrames(doc.holdMs, doc.fps)} onChange={(e) => onPatch({ holdMs: framesToMs(Number(e.target.value), doc.fps) })} />
             <output>{msToFrames(doc.holdMs, doc.fps)}f</output>
           </label>
-          <button type="button" className="btn btn-outline" onClick={() => onPatch({ stutter: true, stutterStyle: 'frames', stutterSteps: 6, holdMs: framesToMs(6, doc.fps), transitionMs: framesToMs(18, doc.fps), direction: 'out' })}>Use reference timing</button>
-          <p className="inspector-note">At {doc.fps} fps, each pose stays still before the next hard jump. Per-photo timing overrides still take precedence.</p>
+          <button type="button" className="btn btn-outline" onClick={() => onPatch({ stutter: true, stutterStyle: 'frames', stutterSteps: 6, holdMs: framesToMs(6, doc.fps), transitionMs: framesToMs(24, doc.fps), direction: 'out' })}>Use reference timing</button>
+          <p className="inspector-note">At {doc.fps} fps, try 4–5 frames per pose. Each pose stays still before the next hard jump. Per-photo timing overrides still take precedence.</p>
         </>
       ) : null}
     </div>

@@ -103,6 +103,43 @@ export function defaultInset(): PipInset {
   return { x: 0.5, y: 0.5, scale: 0.4 }
 }
 
+export const INSET_PLACEMENTS = [
+  { id: 'top-left', label: 'Top left', x: 0.22, y: 0.22 },
+  { id: 'top', label: 'Top', x: 0.5, y: 0.22 },
+  { id: 'top-right', label: 'Top right', x: 0.78, y: 0.22 },
+  { id: 'left', label: 'Left', x: 0.22, y: 0.5 },
+  { id: 'center', label: 'Center', x: 0.5, y: 0.5 },
+  { id: 'right', label: 'Right', x: 0.78, y: 0.5 },
+  { id: 'bottom-left', label: 'Bottom left', x: 0.22, y: 0.78 },
+  { id: 'bottom', label: 'Bottom', x: 0.5, y: 0.78 },
+  { id: 'bottom-right', label: 'Bottom right', x: 0.78, y: 0.78 },
+] as const
+export type InsetPlacement = (typeof INSET_PLACEMENTS)[number]['id'] | 'varied'
+
+/** Stable per-photo variation, seeded once by the imported item's random UUID. */
+export function placeInset(inset: PipInset, placement: InsetPlacement, seed: string): PipInset {
+  const sides = INSET_PLACEMENTS.filter((p) => p.id !== 'center')
+  let hash = 2166136261
+  for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619)
+  const point = placement === 'varied' ? sides[(hash >>> 0) % sides.length]! : INSET_PLACEMENTS.find((p) => p.id === placement)!
+  return clampInset({ ...inset, x: point.x, y: point.y })
+}
+
+export function initialInset(seed: string): PipInset {
+  return placeInset({ x: 0.5, y: 0.5, scale: 0.14 }, 'varied', seed)
+}
+
+/** Reposition the windows shown in the selected host photos without changing size or timing. */
+export function placeWindows(doc: PipDoc, hostIds: readonly string[], placement: InsetPlacement): PipDoc {
+  const selected = new Set(hostIds)
+  const owners = new Set<number>()
+  doc.items.forEach((item, index) => {
+    const owner = windowOwner(doc, index)
+    if (selected.has(item.id) && owner !== null) owners.add(owner)
+  })
+  return { ...doc, items: doc.items.map((item, i) => owners.has(i) ? { ...item, inset: placeInset(item.inset, placement, item.id) } : item) }
+}
+
 export function createPipDoc(): PipDoc {
   return {
     items: [],
@@ -110,7 +147,7 @@ export function createPipDoc(): PipDoc {
     height: 1920,
     fps: PIP_FPS,
     holdMs: 200,
-    transitionMs: 600,
+    transitionMs: 800,
     direction: 'out',
     easing: 'ease-in-out',
     stutter: true,
@@ -226,7 +263,8 @@ export function frameStutterProgress(progress: number, steps: number, firstProgr
   const n = stutterStepCount({ stutterSteps: steps })
   const step = Math.min(n - 1, Math.floor(p * n + 1e-9))
   const first = clamp(firstProgress, 0, 0.75)
-  return first + (1 - first) * step / n
+  // Larger early jumps and smaller late ones feel like hand-placed stop motion.
+  return first + (1 - first) * (step / n) ** 0.88
 }
 
 function timing(value: number | null | undefined, fallback: number): number {
@@ -447,9 +485,9 @@ export function exportBlocker(doc: PipDoc, hasAsset: (imageId: string) => boolea
 
 type Pace = Pick<PipDoc, 'holdMs' | 'transitionMs'>
 
-/** Quick's paces. Reference matches the tutorial's three-frame poses and six-frame holds at 30 fps. */
+/** Reference-style cadence: four-frame poses and six-frame full-photo holds at 30 fps. */
 export const PIP_PACES: { id: 'reference' | 'snappy' | 'steady' | 'slow'; label: string; hint: string; pace: Pace }[] = [
-  { id: 'reference', label: 'Reference', hint: '0.8 s a photo', pace: { holdMs: 200, transitionMs: 600 } },
+  { id: 'reference', label: 'Reference', hint: '1.0 s a photo', pace: { holdMs: 200, transitionMs: 800 } },
   { id: 'snappy', label: 'Snappy', hint: '1.1 s a photo', pace: { holdMs: 400, transitionMs: 700 } },
   { id: 'steady', label: 'Steady', hint: '1.8 s a photo', pace: { holdMs: 700, transitionMs: 1100 } },
   { id: 'slow', label: 'Slow', hint: '2.9 s a photo', pace: { holdMs: 1200, transitionMs: 1700 } },
@@ -472,7 +510,7 @@ export const PIP_EASINGS: { id: PipEasing; label: string }[] = [
 export const INSET_PRESETS: { id: string; label: string; inset: PipInset }[] = [
   { id: 'center', label: 'Center', inset: { x: 0.5, y: 0.5, scale: 0.4 } },
   { id: 'small', label: 'Small', inset: { x: 0.5, y: 0.5, scale: 0.22 } },
-  { id: 'tiny', label: 'Tiny', inset: { x: 0.5, y: 0.5, scale: 0.15 } },
+  { id: 'tiny', label: 'Tiny', inset: { x: 0.5, y: 0.5, scale: 0.14 } },
   { id: 'large', label: 'Large', inset: { x: 0.5, y: 0.5, scale: 0.6 } },
 ]
 

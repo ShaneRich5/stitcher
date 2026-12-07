@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { itemStartMs, windowOwner, type PipDoc } from '../lib/pip'
+import { INSET_PLACEMENTS, itemStartMs, windowOwner, type InsetPlacement, type PipDoc } from '../lib/pip'
 import { PhotoThumb } from './collage-photos'
 import { Icon } from './icons'
 
@@ -8,6 +8,7 @@ type Props = {
   selectedId: string | null
   onSelect: (index: number) => void
   onReorder: (from: number, to: number) => void
+  onPlace: (hostIds: string[], placement: InsetPlacement) => void
 }
 
 /** What a row says about its photo's window: which photo shows inside it, if any. */
@@ -21,7 +22,18 @@ function windowNote(doc: PipDoc, index: number): string {
 }
 
 /** The photos in play order. Drag a row to reorder; each keeps its own window and timing. */
-export function PipPhotos({ doc, selectedId, onSelect, onReorder }: Props) {
+export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace }: Props) {
+  const [bulk, setBulk] = useState(false)
+  const [checked, setChecked] = useState<string[]>([])
+  const valid = doc.items.filter((_, i) => windowOwner(doc, i) !== null).map((i) => i.id)
+  const chosen = valid.filter((id) => checked.includes(id))
+  const options = (
+    <>
+      <option value="">Move inset…</option>
+      <option value="varied">Varied sides</option>
+      {INSET_PLACEMENTS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+    </>
+  )
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   const finish = () => {
@@ -32,6 +44,19 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder }: Props) {
   if (!doc.items.length) return <p className="studio-empty">Add photos and they line up here, first to last.</p>
 
   return (
+    <div className="pip-photo-list">
+      <div className="pip-bulk-controls">
+        <button type="button" className="btn btn-outline" aria-expanded={bulk} onClick={() => { setBulk(!bulk); setChecked([]) }}>Bulk edit</button>
+        {bulk ? (
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => setChecked(chosen.length === valid.length ? [] : valid)}>{chosen.length === valid.length ? 'Clear all' : 'Select all'}</button>
+            <select aria-label="Move selected insets" value="" disabled={!chosen.length} onChange={(e) => { if (e.target.value) onPlace(chosen, e.target.value as InsetPlacement) }}>
+              {options}
+            </select>
+            <span className="studio-hint">{chosen.length} selected · sizes preserved</span>
+          </>
+        ) : null}
+      </div>
     <ol className="photo-rows">
       {doc.items.map((item, i) => {
         const on = item.id === selectedId
@@ -63,6 +88,7 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder }: Props) {
             }}
             onDragEnd={finish}
           >
+            {bulk ? <input type="checkbox" aria-label={`Select photo ${i + 1} for bulk placement`} disabled={!valid.includes(item.id)} checked={chosen.includes(item.id)} onChange={(e) => setChecked((ids) => e.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))} /> : null}
             <span className="layer-grip" aria-hidden="true">
               <Icon name="grip" size={14} />
             </span>
@@ -85,6 +111,11 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder }: Props) {
                 </span>
               </span>
             </button>
+            {!bulk && valid.includes(item.id) ? (
+              <select className="pip-row-placement" aria-label={`Move inset in photo ${i + 1}`} title="Move inset to a predefined section" value="" onChange={(e) => { if (e.target.value) onPlace([item.id], e.target.value as InsetPlacement) }}>
+                {options}
+              </select>
+            ) : null}
             <span className="photo-at" title="When it fills the frame">
               {(itemStartMs(doc, i) / 1000).toFixed(1)} s
             </span>
@@ -92,5 +123,6 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder }: Props) {
         )
       })}
     </ol>
+    </div>
   )
 }

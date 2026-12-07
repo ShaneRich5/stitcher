@@ -10,6 +10,9 @@ import {
   ease,
   frameStutterProgress,
   isFrameStutter,
+  initialInset,
+  placeInset,
+  placeWindows,
   exportBlocker,
   insetRect,
   itemIndexAt,
@@ -311,7 +314,7 @@ describe('frame-held stop motion', () => {
     expect(isFrameStutter({ stutter: false, stutterStyle: 'frames' })).toBe(false)
   })
 
-  it('jumps immediately and holds exactly six intermediate poses for three output frames each', () => {
+  it('jumps immediately and holds exactly six intermediate poses for four output frames each', () => {
     const doc = { ...createPipDoc(), items: [item('a'), item('b')] }
     const at = (frame: number) => pipViewAt(doc, frame * 1000 / doc.fps)
     expect(at(5)).toMatchObject({ scene: 0, m: 1 })
@@ -319,14 +322,15 @@ describe('frame-held stop motion', () => {
     expect(at(6)!.m).toBeGreaterThan(doc.items[0]!.inset.scale)
     expect(doc.items[0]!.inset.scale / at(6)!.m).toBeCloseTo(0.64, 5)
     for (let i = 0; i < 6; i++) {
-      const frame = 6 + i * 3
+      const frame = 6 + i * 4
       expect(at(frame)).toEqual(at(frame + 1))
       expect(at(frame)).toEqual(at(frame + 2))
-      expect(at(frame + 3)!.m).toBeGreaterThan(at(frame)!.m)
+      expect(at(frame)).toEqual(at(frame + 3))
+      expect(at(frame + 4)!.m).toBeGreaterThan(at(frame)!.m)
     }
-    expect(at(24)).toEqual({ scene: 1, x: 0, y: 0, m: 1 })
-    expect(at(29)).toEqual(at(24))
-    expect(pipDurationMs(doc)).toBe(1000)
+    expect(at(30)).toEqual({ scene: 1, x: 0, y: 0, m: 1 })
+    expect(at(35)).toEqual(at(30))
+    expect(pipDurationMs(doc)).toBe(1200)
   })
 
   it('keeps preview and export poses identical within a frame and respects overrides', () => {
@@ -348,6 +352,36 @@ describe('frame-held stop motion', () => {
         last = next
       }
     }
+  })
+})
+
+describe('inset placement', () => {
+  it('starts small and off center with stable varied placement', () => {
+    const seeds = Array.from({ length: 20 }, (_, i) => String(i))
+    const insets = seeds.map(initialInset)
+    expect(new Set(insets.map((i) => `${i.x},${i.y}`)).size).toBeGreaterThan(1)
+    for (const [i, inset] of insets.entries()) {
+      expect(inset.scale).toBe(0.14)
+      expect(inset.x === 0.5 && inset.y === 0.5).toBe(false)
+      expect(initialInset(seeds[i]!)).toEqual(inset)
+    }
+  })
+  it('bulk placement edits only windows in the chosen host scenes and preserves sizes', () => {
+    const doc = withItems(4, { direction: 'out', loop: false })
+    const next = placeWindows(doc, ['1', '3'], 'bottom-right')
+    expect(next.items[0]!.inset).toEqual(placeInset(doc.items[0]!.inset, 'bottom-right', '0'))
+    expect(next.items[2]!.inset).toEqual(placeInset(doc.items[2]!.inset, 'bottom-right', '2'))
+    expect(next.items[1]).toBe(doc.items[1])
+    expect(next.items[3]).toBe(doc.items[3])
+    expect(placeWindows(next, ['1'], 'center').items[0]!.inset).toEqual(defaultInset())
+  })
+  it('shrinks to a 14% off-center final window with decelerating jumps', () => {
+    const doc = { ...createPipDoc(), items: [item('a', { inset: initialInset('a') }), item('b')] }
+    const widths = Array.from({ length: 7 }, (_, i) => doc.items[0]!.inset.scale / pipViewAt(doc, (6 + i * 4) * 1000 / doc.fps)!.m)
+    expect(widths[0]).toBeCloseTo(0.64, 5)
+    expect(widths.at(-1)).toBeCloseTo(0.14, 5)
+    const jumps = widths.slice(1).map((w, i) => widths[i]! - w)
+    expect(jumps.every((j, i) => i === 0 || j < jumps[i - 1]!)).toBe(true)
   })
 })
 

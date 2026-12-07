@@ -7,7 +7,11 @@ import { listFiles, loadImageFiles } from '../lib/load-image'
 import {
   applyInsetToAll,
   createPipDoc,
-  defaultInset,
+  clampInset,
+  initialInset,
+  placeWindows,
+  windowHost,
+  type InsetPlacement,
   drawPipFrame,
   exportBlocker,
   itemIndexAt,
@@ -25,6 +29,7 @@ import {
   type PipItem,
 } from '../lib/pip'
 import { makePipSample } from '../lib/samples'
+import { playPreviewBeat, previewBeatIndex } from '../lib/pip-preview-beat'
 import { useMediaQuery } from '../lib/use-media-query'
 import { useStoredMode } from '../lib/use-stored-mode'
 import { AppNav } from './app-nav'
@@ -95,6 +100,9 @@ export function PipMaker() {
   const [doc, setDoc] = useState<PipDoc>(createPipDoc)
   const [timeMs, setTimeMs] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [beatEnabled, setBeatEnabled] = useState(false)
+  const audio = useRef<AudioContext | null>(null)
+  const lastBeat = useRef<number | null>(null)
   /** Export progress 0–1 while encoding; null when idle. */
   const [exportProgress, setExportProgress] = useState<number | null>(null)
   const [mode, setMode] = useStoredMode(MODE_KEY)
@@ -203,6 +211,33 @@ export function PipMaker() {
     return () => cancelAnimationFrame(frame)
   }, [running, durationMs, doc.loop])
 
+  // Original preview-only rhythm. Browser audio starts only after an explicit user gesture.
+  useEffect(() => {
+    if (!running || !beatEnabled) {
+      lastBeat.current = null
+      return
+    }
+    const beat = previewBeatIndex(time)
+    if (beat !== lastBeat.current && audio.current?.state === 'running') {
+      lastBeat.current = beat
+      playPreviewBeat(audio.current, beat)
+    }
+  }, [running, beatEnabled, time])
+
+  useEffect(() => () => { void audio.current?.close().catch(() => {}) }, [])
+
+  const toggleBeat = async () => {
+    if (beatEnabled) { setBeatEnabled(false); return }
+    try {
+      const ctx = audio.current ?? new AudioContext()
+      audio.current = ctx
+      await ctx.resume()
+      setBeatEnabled(true)
+    } catch {
+      say('Preview audio is unavailable in this browser.')
+    }
+  }
+
   // Redraw on every time step and every edit.
   useEffect(() => {
     const ctx = canvasEl?.getContext('2d')
@@ -224,14 +259,17 @@ export function PipMaker() {
     const { images: loaded, message } = await loadImageFiles(files)
     if (message) say(message)
     if (!loaded.length) return
-    const items: PipItem[] = loaded.map((img) => ({
-      id: crypto.randomUUID(),
-      name: img.name,
-      imageId: img.id,
-      naturalWidth: img.naturalWidth,
-      naturalHeight: img.naturalHeight,
-      inset: defaultInset(),
-    }))
+    const items: PipItem[] = loaded.map((img) => {
+      const id = crypto.randomUUID()
+      return {
+        id,
+        name: img.name,
+        imageId: img.id,
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight,
+        inset: initialInset(id),
+      }
+    })
     // Your first photos replace the sample rather than joining it.
     const replace = sample
     sampleRequest.current++
@@ -316,7 +354,32 @@ export function PipMaker() {
   }
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (isTypingTarget(e.target) || !hasItems) return
+    if (e.defaultPrevented || isTypingTarget(e.target) || !hasItems || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key.startsWith('Arrow') && selectedId && selected && !startOverOpen && !guide && !exporting) {
+      const index = doc.items.indexOf(selected)
+      // Normally edit the inset visible in this photo. For a clean opening photo,
+      // move that photo in the next scene instead and show the result.
+      const host = windowOwner(doc, index) !== null ? index : windowHost(doc, index)
+      const target = host !== null ? windowOwner(doc, host) : null
+      if (target !== null && host !== null) {
+        const delta = e.shiftKey ? 0.05 : 0.01
+        const moves: Record<string, { x: number; y: number }> = {
+          ArrowLeft: { x: -delta, y: 0 }, ArrowRight: { x: delta, y: 0 },
+          ArrowUp: { x: 0, y: -delta }, ArrowDown: { x: 0, y: delta },
+        }
+        const move = moves[e.key]
+        if (move) {
+          e.preventDefault()
+          const item = doc.items[target]!
+          setDoc((d) => {
+            const current = d.items.find((i) => i.id === item.id)
+            return current ? patchItem(d, item.id, { inset: clampInset({ ...current.inset, x: current.inset.x + move.x, y: current.inset.y + move.y }) }) : d
+          })
+          select(host)
+          return
+        }
+      }
+    }
     if (e.key === ' ') {
       e.preventDefault()
       togglePlay()
@@ -366,6 +429,11 @@ export function PipMaker() {
       <span className="nav-readout">
         {hasItems ? `${count} photo${count > 1 ? 's' : ''} · ${(durationMs / 1000).toFixed(1)}s` : 'No photos'}
       </span>
+      {hasItems ? (
+        <button type="button" className="btn btn-outline" aria-pressed={beatEnabled} title="Original 120 BPM preview beat; never included in the export" onClick={() => void toggleBeat()}>
+          Preview beat {beatEnabled ? 'on' : 'off'}
+        </button>
+      ) : null}
       <button
         type="button"
         className="btn btn-primary"
@@ -403,7 +471,12 @@ export function PipMaker() {
     </div>
   )
 
-  const photos = <PipPhotos doc={doc} selectedId={selected?.id ?? null} onSelect={select} onReorder={(from, to) => setDoc((d) => moveItem(d, from, to))} />
+  const place = (hostIds: string[], placement: InsetPlacement) => {
+    setDoc((d) => placeWindows(d, hostIds, placement))
+    const index = doc.items.findIndex((item) => item.id === hostIds[0])
+    if (index >= 0) select(index)
+  }
+  const photos = <PipPhotos doc={doc} selectedId={selected?.id ?? null} onSelect={select} onPlace={place} onReorder={(from, to) => setDoc((d) => moveItem(d, from, to))} />
 
   const inspector = (
     <PipInspector
@@ -443,7 +516,7 @@ export function PipMaker() {
   const chip =
     editScene !== null
       ? content !== null
-        ? `Photo ${editScene + 1} · drag the window`
+        ? `Photo ${editScene + 1} · drag or use arrows`
         : `Photo ${editScene + 1}`
       : running
         ? `Photo ${activeIndex + 1}`
