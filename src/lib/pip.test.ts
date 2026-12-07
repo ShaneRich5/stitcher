@@ -317,6 +317,7 @@ describe('frame-held stop motion', () => {
     expect(at(5)).toMatchObject({ scene: 0, m: 1 })
     expect(at(6)!.scene).toBe(1)
     expect(at(6)!.m).toBeGreaterThan(doc.items[0]!.inset.scale)
+    expect(doc.items[0]!.inset.scale / at(6)!.m).toBeCloseTo(0.64, 5)
     for (let i = 0; i < 6; i++) {
       const frame = 6 + i * 3
       expect(at(frame)).toEqual(at(frame + 1))

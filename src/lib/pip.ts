@@ -71,6 +71,8 @@ export type PipDoc = {
   stutterStyle?: 'frames' | 'bursts'
   /** Number of distinct intermediate poses, excluding the full-photo holds. */
   stutterSteps?: number
+  /** Soft photographic shadow around nested windows. */
+  insetShadow?: boolean
   /** Close the sequence with a transition from the last photo back to the first. */
   loop: boolean
   fit: PipFit
@@ -114,6 +116,7 @@ export function createPipDoc(): PipDoc {
     stutter: true,
     stutterStyle: 'frames',
     stutterSteps: 6,
+    insetShadow: true,
     // Off: a looping zoom-out can't open clean, since the first photo then hosts the last one's window.
     loop: false,
     fit: 'cover',
@@ -217,12 +220,13 @@ export function framesToMs(frames: number, fps: number): number {
 }
 
 /** A hard initial reveal, then held logarithmically spaced poses. No interpolation within a pose. */
-export function frameStutterProgress(progress: number, steps: number): number {
+export function frameStutterProgress(progress: number, steps: number, firstProgress = 0.30): number {
   const p = clamp(finite(progress, 0), 0, 1)
   if (p === 1) return 1
   const n = stutterStepCount({ stutterSteps: steps })
   const step = Math.min(n - 1, Math.floor(p * n + 1e-9))
-  return 0.30 + 0.70 * step / n
+  const first = clamp(firstProgress, 0, 0.75)
+  return first + (1 - first) * step / n
 }
 
 function timing(value: number | null | undefined, fallback: number): number {
@@ -389,7 +393,9 @@ export function pipViewAt(doc: PipDoc, timeMs: number): PipView | null {
   const oy = inset.y - s / 2
   const px = ox / (1 - s)
   const py = oy / (1 - s)
-  const e = isFrameStutter(doc) ? frameStutterProgress(phase.progress, stutterStepCount(doc)) : zoomProgress(doc, phase.progress)
+  // Aim for a visible first reveal (about 64% of the frame), rather than a tiny nudge.
+  const first = Math.min(0.65, Math.log(0.64) / Math.log(s))
+  const e = isFrameStutter(doc) ? frameStutterProgress(phase.progress, stutterStepCount(doc), first) : zoomProgress(doc, phase.progress)
   const zoomIn = doc.direction === 'in'
   const m = s ** (zoomIn ? e : 1 - e)
   return { scene: zoomIn ? phase.from : phase.to, x: px * (1 - m), y: py * (1 - m), m }
@@ -466,6 +472,7 @@ export const PIP_EASINGS: { id: PipEasing; label: string }[] = [
 export const INSET_PRESETS: { id: string; label: string; inset: PipInset }[] = [
   { id: 'center', label: 'Center', inset: { x: 0.5, y: 0.5, scale: 0.4 } },
   { id: 'small', label: 'Small', inset: { x: 0.5, y: 0.5, scale: 0.22 } },
+  { id: 'tiny', label: 'Tiny', inset: { x: 0.5, y: 0.5, scale: 0.15 } },
   { id: 'large', label: 'Large', inset: { x: 0.5, y: 0.5, scale: 0.6 } },
 ]
 
@@ -504,6 +511,15 @@ function drawScene(ctx: PipContext, doc: PipDoc, index: number, depth: number, s
   if (screenScale * inset.scale * Math.max(width, height) < 2) return
   const r = insetRect(inset, width, height)
   ctx.save()
+  // Layered soft shadow scales with the nested photo in both preview and export.
+  if (doc.insetShadow) {
+    const pad = Math.min(r.width, r.height) * 0.035
+    for (let i = 5; i >= 1; i--) {
+      const spread = pad * i / 5
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.065)'
+      ctx.fillRect(r.x - spread, r.y - spread + pad * 0.5, r.width + 2 * spread, r.height + 2 * spread)
+    }
+  }
   ctx.beginPath()
   ctx.rect(r.x, r.y, r.width, r.height)
   ctx.clip()

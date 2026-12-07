@@ -332,6 +332,10 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
 
   const windowBody = (
     <div className="inspector-fields">
+      <label className="pip-override-toggle">
+        <input type="checkbox" checked={doc.insetShadow === true} onChange={(e) => onPatch({ insetShadow: e.target.checked })} />
+        Photo shadow
+      </label>
       {!selected ? <p className="inspector-note">Pick a photo to place the window in it.</p> : null}
       {selected && (!ownerItem || !inset || content === null) ? (
         <p className="inspector-note">

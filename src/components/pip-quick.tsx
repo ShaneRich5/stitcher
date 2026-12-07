@@ -74,6 +74,11 @@ export function PipQuick({
     }),
   )
   const owner = index >= 0 ? windowOwner(doc, index) : null
+  const ownerItem = owner === null ? null : doc.items[owner]!
+  const inset = ownerItem ? clampInset(ownerItem.inset) : null
+  const patchInset = (patch: Partial<PipInset>) => {
+    if (ownerItem && inset) onPatchItem(ownerItem.id, { inset: clampInset({ ...inset, ...patch }) })
+  }
 
   return (
     <div className="quick">
@@ -260,6 +265,32 @@ export function PipQuick({
                       <span>{Math.round(p.inset.scale * 100)}% wide</span>
                     </button>
                   ))}
+                </div>
+                <div className="inspector-fields">
+                  <label className="pip-override-toggle">
+                    <input type="checkbox" checked={doc.insetShadow === true} onChange={(e) => onPatch({ insetShadow: e.target.checked })} />
+                    Photo shadow
+                  </label>
+                  {inset ? (
+                    <>
+                      <p className="inspector-note">Selected photo’s window · adjust without leaving Quick.</p>
+                      <label className="range-field">
+                        <span>Across</span>
+                        <input aria-label="Window across" type="range" min={inset.scale / 2} max={1 - inset.scale / 2} step={0.005} value={inset.x} onChange={(e) => patchInset({ x: Number(e.target.value) })} />
+                        <output>{Math.round(inset.x * 100)}%</output>
+                      </label>
+                      <label className="range-field">
+                        <span>Down</span>
+                        <input aria-label="Window down" type="range" min={inset.scale / 2} max={1 - inset.scale / 2} step={0.005} value={inset.y} onChange={(e) => patchInset({ y: Number(e.target.value) })} />
+                        <output>{Math.round(inset.y * 100)}%</output>
+                      </label>
+                      <label className="range-field">
+                        <span>Size</span>
+                        <input aria-label="Window size" type="range" min={0.1} max={0.8} step={0.005} value={inset.scale} onChange={(e) => patchInset({ scale: Number(e.target.value) })} />
+                        <output>{Math.round(inset.scale * 100)}%</output>
+                      </label>
+                    </>
+                  ) : <p className="inspector-note">Select a photo containing an inset to position it.</p>}
                 </div>
               </section>
             </div>
