@@ -6,6 +6,7 @@ import { hasImage } from '../lib/image-registry'
 import { listFiles, loadImageFiles } from '../lib/load-image'
 import {
   applyInsetToAll,
+  applyPhotoHolds,
   createPipDoc,
   clampInset,
   initialInset,
@@ -476,7 +477,16 @@ export function PipMaker() {
     const index = doc.items.findIndex((item) => item.id === hostIds[0])
     if (index >= 0) select(index)
   }
-  const photos = <PipPhotos doc={doc} selectedId={selected?.id ?? null} onSelect={select} onPlace={place} onReorder={(from, to) => setDoc((d) => moveItem(d, from, to))} />
+  const setPhotoHolds = (ids: string[], ms: number | null) => {
+    const next = applyPhotoHolds(doc, ids, ms)
+    const index = doc.items.findIndex((item) => item.id === selected?.id)
+    setDoc(next)
+    if (index >= 0) {
+      setPlaying(false)
+      setTimeMs(itemStartMs(next, index))
+    }
+  }
+  const photos = <PipPhotos doc={doc} selectedId={selected?.id ?? null} onSelect={select} onPlace={place} onHold={setPhotoHolds} onReorder={(from, to) => setDoc((d) => moveItem(d, from, to))} />
 
   const inspector = (
     <PipInspector

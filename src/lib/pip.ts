@@ -272,6 +272,25 @@ function timing(value: number | null | undefined, fallback: number): number {
   return clamp(finite(v, 0), 0, PIP_MAX_TIMING_MS)
 }
 
+/** Common full-photo hold choices, independent of the transition's pose cadence. */
+export const PIP_HOLD_PRESETS = [
+  { ms: 200, label: '0.2s · quick' },
+  { ms: 500, label: '0.5s' },
+  { ms: 1000, label: '1s' },
+  { ms: 1500, label: '1.5s' },
+  { ms: 2000, label: '2s' },
+  { ms: 3000, label: '3s' },
+  { ms: 5000, label: '5s' },
+  { ms: 10000, label: '10s' },
+] as const
+
+/** Set or reset individual photo holds in one edit, without touching placement or transitions. */
+export function applyPhotoHolds(doc: PipDoc, ids: readonly string[], ms: number | null): PipDoc {
+  const selected = new Set(ids)
+  const holdMs = ms === null ? null : timing(ms, doc.holdMs)
+  return { ...doc, items: doc.items.map((item) => selected.has(item.id) ? { ...item, holdMs } : item) }
+}
+
 export function itemHoldMs(doc: PipDoc, index: number): number {
   return timing(doc.items[index]?.holdMs, doc.holdMs)
 }

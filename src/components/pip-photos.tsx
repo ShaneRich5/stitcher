@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { INSET_PLACEMENTS, itemStartMs, windowOwner, type InsetPlacement, type PipDoc } from '../lib/pip'
+import { INSET_PLACEMENTS, PIP_HOLD_PRESETS, itemHoldMs, itemStartMs, windowOwner, type InsetPlacement, type PipDoc } from '../lib/pip'
 import { PhotoThumb } from './collage-photos'
 import { Icon } from './icons'
 
@@ -9,6 +9,7 @@ type Props = {
   onSelect: (index: number) => void
   onReorder: (from: number, to: number) => void
   onPlace: (hostIds: string[], placement: InsetPlacement) => void
+  onHold: (ids: string[], ms: number | null) => void
 }
 
 /** What a row says about its photo's window: which photo shows inside it, if any. */
@@ -22,11 +23,23 @@ function windowNote(doc: PipDoc, index: number): string {
 }
 
 /** The photos in play order. Drag a row to reorder; each keeps its own window and timing. */
-export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace }: Props) {
+export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace, onHold }: Props) {
   const [bulk, setBulk] = useState(false)
   const [checked, setChecked] = useState<string[]>([])
+  const [openId, setOpenId] = useState<string | null>(null)
   const valid = doc.items.filter((_, i) => windowOwner(doc, i) !== null).map((i) => i.id)
-  const chosen = valid.filter((id) => checked.includes(id))
+  const chosen = doc.items.map((item) => item.id).filter((id) => checked.includes(id))
+  const chosenWindows = chosen.filter((id) => valid.includes(id))
+  const holdOptions = (
+    <>
+      <option value="">Set photo hold…</option>
+      <option value="default">Use default</option>
+      {PIP_HOLD_PRESETS.map((p) => <option key={p.ms} value={p.ms}>{p.label}</option>)}
+    </>
+  )
+  const changeHold = (ids: string[], value: string) => {
+    if (value) onHold(ids, value === 'default' ? null : Number(value))
+  }
   const options = (
     <>
       <option value="">Move inset…</option>
@@ -46,14 +59,23 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace }: Pro
   return (
     <div className="pip-photo-list">
       <div className="pip-bulk-controls">
-        <button type="button" className="btn btn-outline" aria-expanded={bulk} onClick={() => { setBulk(!bulk); setChecked([]) }}>Bulk edit</button>
+        <button type="button" className="btn btn-outline" aria-expanded={bulk} onClick={() => { setBulk(!bulk); setChecked([]); setOpenId(null) }}>Bulk edit</button>
         {bulk ? (
           <>
-            <button type="button" className="btn btn-outline" onClick={() => setChecked(chosen.length === valid.length ? [] : valid)}>{chosen.length === valid.length ? 'Clear all' : 'Select all'}</button>
-            <select aria-label="Move selected insets" value="" disabled={!chosen.length} onChange={(e) => { if (e.target.value) onPlace(chosen, e.target.value as InsetPlacement) }}>
-              {options}
-            </select>
-            <span className="studio-hint">{chosen.length} selected · sizes preserved</span>
+            <button type="button" className="btn btn-outline" onClick={() => setChecked(chosen.length === doc.items.length ? [] : doc.items.map((item) => item.id))}>{chosen.length === doc.items.length ? 'Clear all' : 'Select all'}</button>
+            <span className="studio-hint">{chosen.length} selected</span>
+            <div className="pip-bulk-fields">
+              <label>Placement
+                <select aria-label="Move selected insets" value="" disabled={!chosenWindows.length} onChange={(e) => { if (e.target.value) onPlace(chosenWindows, e.target.value as InsetPlacement) }}>
+                  {options}
+                </select>
+              </label>
+              <label>Hold duration
+                <select aria-label="Set selected photo holds" value="" disabled={!chosen.length} onChange={(e) => changeHold(chosen, e.target.value)}>
+                  {holdOptions}
+                </select>
+              </label>
+            </div>
           </>
         ) : null}
       </div>
@@ -61,7 +83,8 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace }: Pro
       {doc.items.map((item, i) => {
         const on = item.id === selectedId
         const note = windowNote(doc, i)
-        const custom = (item.holdMs ?? null) !== null || (item.transitionMs ?? null) !== null
+        const hold = itemHoldMs(doc, i)
+        const expanded = !bulk && openId === item.id
         return (
           <li
             key={item.id}
@@ -88,7 +111,8 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace }: Pro
             }}
             onDragEnd={finish}
           >
-            {bulk ? <input type="checkbox" aria-label={`Select photo ${i + 1} for bulk placement`} disabled={!valid.includes(item.id)} checked={chosen.includes(item.id)} onChange={(e) => setChecked((ids) => e.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))} /> : null}
+            <div className="pip-photo-row-head">
+            {bulk ? <input type="checkbox" aria-label={`Select photo ${i + 1} for bulk placement`} checked={chosen.includes(item.id)} onChange={(e) => setChecked((ids) => e.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))} /> : null}
             <span className="layer-grip" aria-hidden="true">
               <Icon name="grip" size={14} />
             </span>
@@ -107,18 +131,34 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace }: Pro
                 </span>
                 <span className="layer-row-note">
                   {note}
-                  {custom ? ' · own timing' : ''}
+                  {' · '}{Number((hold / 1000).toFixed(2))}s hold{item.holdMs != null ? ' (custom)' : ''}
                 </span>
               </span>
             </button>
-            {!bulk && valid.includes(item.id) ? (
-              <select className="pip-row-placement" aria-label={`Move inset in photo ${i + 1}`} title="Move inset to a predefined section" value="" onChange={(e) => { if (e.target.value) onPlace([item.id], e.target.value as InsetPlacement) }}>
-                {options}
-              </select>
+            {!bulk ? <button type="button" className="pip-photo-menu-btn" aria-label={`Photo ${i + 1} options`} aria-expanded={expanded} onClick={() => { setOpenId(expanded ? null : item.id); if (!expanded) onSelect(i) }}>
+              <span aria-hidden="true">⋯</span>
+            </button> : null}
+            </div>
+            {expanded ? (
+              <div className="pip-photo-actions">
+                <span className="pip-photo-start">Starts at {(itemStartMs(doc, i) / 1000).toFixed(2)}s</span>
+                <label>Hold this photo
+                  <select aria-label={`Hold photo ${i + 1}`} value={item.holdMs == null ? 'default' : PIP_HOLD_PRESETS.some((p) => p.ms === item.holdMs) ? String(item.holdMs) : ''} onChange={(e) => changeHold([item.id], e.target.value)}>
+                    {holdOptions}
+                  </select>
+                </label>
+                <div className="pip-hold-adjust">
+                  <button type="button" className="btn btn-outline" disabled={hold <= 0} onClick={() => onHold([item.id], Math.max(0, hold - 250))} aria-label={`Shorten hold for photo ${i + 1}`}>−0.25s</button>
+                  <output>{Number((hold / 1000).toFixed(2))}s</output>
+                  <button type="button" className="btn btn-outline" disabled={hold >= 10000} onClick={() => onHold([item.id], Math.min(10000, hold + 250))} aria-label={`Extend hold for photo ${i + 1}`}>+0.25s</button>
+                </div>
+                {valid.includes(item.id) ? <label>Inset placement
+                  <select aria-label={`Move inset in photo ${i + 1}`} value="" onChange={(e) => { if (e.target.value) onPlace([item.id], e.target.value as InsetPlacement) }}>
+                    {options}
+                  </select>
+                </label> : null}
+              </div>
             ) : null}
-            <span className="photo-at" title="When it fills the frame">
-              {(itemStartMs(doc, i) / 1000).toFixed(1)} s
-            </span>
           </li>
         )
       })}
