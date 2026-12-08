@@ -69,7 +69,7 @@ const GUIDE: GuideStep[] = [
   {
     target: 'window',
     title: 'Place the windows',
-    body: 'Pause, then drag a window or its corner on the preview. These set every window at once.',
+    body: 'Pause, then drag a window or its corner on the preview. Open Windows to set every window at once.',
   },
   {
     target: 'add',
