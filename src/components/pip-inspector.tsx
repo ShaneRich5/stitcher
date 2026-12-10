@@ -294,7 +294,10 @@ export function PipFrameMotionFields({ doc, onPatch }: { doc: PipDoc; onPatch: (
             <output>{msToFrames(doc.holdMs, doc.fps)}f · {seconds(doc.holdMs)}</output>
           </label>
           <button type="button" className="btn btn-outline" onClick={() => onPatch({ stutter: true, stutterStyle: 'frames', stutterSteps: 6, holdMs: framesToMs(6, doc.fps), transitionMs: framesToMs(24, doc.fps), direction: 'out' })}>Use reference timing</button>
-          <p className="inspector-note">At {doc.fps} fps, try 4–5 frames per pose. Each pose stays still before the next hard jump. Per-photo timing overrides still take precedence.</p>
+          <details style={{ fontSize: 12 }}>
+            <summary style={{ cursor: 'pointer', width: 'fit-content' }} aria-label="About stop-motion timing" onKeyDown={(e) => { if (e.key === ' ') e.stopPropagation() }}>ⓘ Timing tips</summary>
+            <p className="inspector-note">At {doc.fps} fps, try 4–5 frames per pose. Each pose stays still before the next hard jump. Per-photo timing overrides still take precedence.</p>
+          </details>
         </>
       ) : null}
     </div>
