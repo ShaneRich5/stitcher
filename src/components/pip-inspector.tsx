@@ -30,7 +30,8 @@ import {
   type PipInset,
   type PipItem,
 } from '../lib/pip'
-import { FORMAT_PRESETS, GIF_BACKGROUNDS } from '../lib/platform-presets'
+import { FORMAT_PRESETS } from '../lib/platform-presets'
+import { PipBackgroundFields } from './pip-background'
 import { PhotoThumb } from './collage-photos'
 import { Icon } from './icons'
 import { InspectorSections, type InspectorSection } from './inspector-sections'
@@ -557,29 +558,7 @@ export function PipInspector({ variant, doc, selected, onPatch, onResize, onPatc
     </div>
   )
 
-  const look = (
-    <div className="inspector-fields">
-      <div className="swatches">
-        {GIF_BACKGROUNDS.map((s) => (
-          <button
-            key={s.label}
-            type="button"
-            aria-label={s.label}
-            title={s.label}
-            aria-pressed={doc.background === s.value}
-            className={`swatch ${doc.background === s.value ? 'on' : ''}`}
-            style={{ background: s.value }}
-            onClick={() => onPatch({ background: s.value })}
-          />
-        ))}
-        <label className="swatch swatch-custom" title="Custom color">
-          <span className="visually-hidden">Custom background color</span>
-          <input type="color" value={doc.background} onChange={(e) => onPatch({ background: e.target.value })} />
-        </label>
-      </div>
-      <p className="inspector-note">Shows around photos set to Show all, and wherever a photo is missing.</p>
-    </div>
-  )
+  const look = <PipBackgroundFields doc={doc} selected={selected} onPatch={onPatch} />
 
   const sizeError = dimensionError(doc.width, doc.height)
   const checks = (
