@@ -26,7 +26,7 @@ type Props = {
 export function AppNav({ actions, primaryAction, status, center, mobileEmpty = false }: Props) {
   const pathname = useLocation({ select: (location) => location.pathname })
   const navigate = useNavigate()
-  const activeTool = links.find((link) => pathname.replace(/\/$/, '') === link.to)
+  const activeTool = links.find((link) => pathname.replace(/\/$/, '').endsWith(link.to))
   return (
     <nav className={`app-nav${mobileEmpty ? ' is-empty' : ''}${primaryAction ? ' has-primary' : ''}`} aria-label="Tools">
       <Link to="/" className="app-nav-brand">
