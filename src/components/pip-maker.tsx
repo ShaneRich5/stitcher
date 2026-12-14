@@ -435,7 +435,11 @@ export function PipMaker() {
           Preview beat {beatEnabled ? 'on' : 'off'}
         </button>
       ) : null}
-      <button
+    </>
+  )
+
+  const navPrimary = (
+    <button
         type="button"
         className="btn btn-primary"
         disabled={!!blocker || exporting}
@@ -446,7 +450,6 @@ export function PipMaker() {
         <Icon name="download" />
         {exportLabel}
       </button>
-    </>
   )
 
   const ownerItem = owner !== null ? doc.items[owner] : undefined
@@ -558,7 +561,7 @@ export function PipMaker() {
 
   return (
     <>
-      <AppNav actions={navActions} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
+      <AppNav actions={navActions} primaryAction={navPrimary} mobileEmpty={!hasItems} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
       <div
         className={`editor ${dragging ? 'is-dragging' : ''}`}
         onDragOver={(e) => {

@@ -377,7 +377,11 @@ export function CollageMaker() {
       <span className="nav-readout">
         {hasItems ? `${count} photo${count > 1 ? 's' : ''} · ${(durationMs / 1000).toFixed(1)}s` : 'No photos'}
       </span>
-      <button
+    </>
+  )
+
+  const navPrimary = (
+    <button
         type="button"
         className="btn btn-primary"
         disabled={!hasItems || exporting || waiting > 0}
@@ -387,7 +391,6 @@ export function CollageMaker() {
         <Icon name="download" />
         {exportLabel}
       </button>
-    </>
   )
 
   const select = (index: number) => {
@@ -482,7 +485,7 @@ export function CollageMaker() {
 
   return (
     <>
-      <AppNav actions={navActions} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
+      <AppNav actions={navActions} primaryAction={navPrimary} mobileEmpty={!hasItems} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
       <div
         className={`editor ${dragging ? 'is-dragging' : ''}`}
         onDragOver={(e) => {

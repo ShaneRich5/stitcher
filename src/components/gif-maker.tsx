@@ -345,7 +345,11 @@ export function GifMaker() {
       <span className="nav-readout">
         {hasFrames ? `${count} frame${count > 1 ? 's' : ''} · ${(loopDurationMs(doc) / 1000).toFixed(1)}s` : 'No frames'}
       </span>
-      <button
+    </>
+  )
+
+  const navPrimary = (
+    <button
         type="button"
         className="btn btn-primary"
         disabled={!hasFrames || busy}
@@ -355,7 +359,6 @@ export function GifMaker() {
         <Icon name="download" />
         {busy ? 'Encoding…' : exportLabel(doc.format)}
       </button>
-    </>
   )
 
   const reorderable = {
@@ -544,7 +547,7 @@ export function GifMaker() {
 
   return (
     <>
-      <AppNav actions={navActions} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
+      <AppNav actions={navActions} primaryAction={navPrimary} mobileEmpty={!hasFrames} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
       <div
         className={`editor ${dragging ? 'is-dragging' : ''}`}
         onDragOver={(e) => {
