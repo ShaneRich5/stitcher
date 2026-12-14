@@ -27,7 +27,8 @@ const readout = (page: Page) => page.locator('.nav-readout')
 const rows = (page: Page) => page.locator('.photo-rows li')
 async function openQuickSettings(page: Page, title: string) {
   const details = page.locator('.pip-quick-settings').filter({ has: page.locator('summary strong', { hasText: title }) })
-  if (await details.getAttribute('open') === null) await details.locator('summary').click()
+  // The Motion panel also contains a nested Timing tips disclosure.
+  if (await details.getAttribute('open') === null) await details.locator(':scope > summary').click()
 }
 
 /** Skip the example, so the tool opens on its landing page in Quick. */
@@ -415,10 +416,11 @@ test('Quick settings start collapsed and summarize changes without shrinking the
   await expect(page.locator('.pip-quick-settings[open]')).toHaveCount(0)
   await expect(page.locator('.pip-photos-card')).toBeVisible()
   const motion = settings.filter({ has: page.locator('summary strong', { hasText: 'Motion' }) })
-  await expect(motion.locator('summary')).toContainText('4 frames/pose')
-  await motion.locator('summary').click()
+  const motionSummary = motion.locator(':scope > summary')
+  await expect(motionSummary).toContainText('4 frames/pose')
+  await motionSummary.click()
   await page.getByLabel('Motion style').selectOption('smooth')
-  await motion.locator('summary').click()
-  await expect(motion.locator('summary')).toContainText('Smooth zoom')
+  await motionSummary.click()
+  await expect(motionSummary).toContainText('Smooth zoom')
   await expect(rows(page)).toHaveCount(3)
 })
