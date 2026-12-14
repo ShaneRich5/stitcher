@@ -759,6 +759,7 @@ export function StitcherEditor() {
       <button
         type="button"
         className="btn btn-outline nav-preview"
+        aria-label="Preview"
         disabled={!hasImages}
         onClick={() => setPreviewOpen(true)}
       >
