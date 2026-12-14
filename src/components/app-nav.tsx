@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { currentIssueContext, featureRequestUrl, issueUrl } from '../lib/report-issue'
 import { Icon } from './icons'
 
@@ -13,15 +13,22 @@ const links = [
 type Props = {
   /** Undo, export and the like, at the end of the bar. */
   actions?: ReactNode
+  /** Main export action, separated on mobile to keep it in the first row. */
+  primaryAction?: ReactNode
+  /** Hide editing actions on the phone until the editor has content. */
+  mobileEmpty?: boolean
   /** Next to the tool links, e.g. the save status. */
   status?: ReactNode
   /** In the middle of the bar, e.g. the Quick / Studio switch. */
   center?: ReactNode
 }
 
-export function AppNav({ actions, status, center }: Props) {
+export function AppNav({ actions, primaryAction, status, center, mobileEmpty = false }: Props) {
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const navigate = useNavigate()
+  const activeTool = links.find((link) => pathname.replace(/\/$/, '') === link.to)
   return (
-    <nav className="app-nav" aria-label="Tools">
+    <nav className={`app-nav${mobileEmpty ? ' is-empty' : ''}${primaryAction ? ' has-primary' : ''}`} aria-label="Tools">
       <Link to="/" className="app-nav-brand">
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
           <rect x="1" y="5" width="8" height="16" rx="2" fill="var(--brand-1)" />
@@ -43,10 +50,23 @@ export function AppNav({ actions, status, center }: Props) {
           </li>
         ))}
       </ul>
+      <select
+        className="app-nav-tool-picker"
+        aria-label="Choose a Stitcher tool"
+        value={activeTool?.to ?? ''}
+        onChange={(event) => {
+          const tool = links.find((link) => link.to === event.target.value)
+          if (tool) void navigate({ to: tool.to })
+        }}
+      >
+        <option value="" disabled>Choose tool</option>
+        {links.map((link) => <option key={link.to} value={link.to}>{link.label}</option>)}
+      </select>
       {status ? <div className="app-nav-status">{status}</div> : null}
       {center ? <div className="app-nav-center">{center}</div> : null}
       <div className="app-nav-actions">
-        {actions}
+        {actions ? <div className="app-nav-secondary">{actions}</div> : null}
+        {primaryAction ? <div className="app-nav-primary">{primaryAction}</div> : null}
         <FeatureRequestLink variant="icon" />
         <ReportIssueLink variant="icon" />
       </div>
