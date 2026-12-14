@@ -765,7 +765,11 @@ export function StitcherEditor() {
         <Icon name="eye" />
         <span>Preview</span>
       </button>
-      {canShare && isPhone ? (
+    </>
+  )
+
+  const navPrimary = (
+    canShare && isPhone ? (
         <button
           type="button"
           className="btn btn-primary"
@@ -785,8 +789,7 @@ export function StitcherEditor() {
           <Icon name="download" />
           {busy ? 'Working…' : `Export ${doc.count * doc.gridCols * doc.gridRows} ${exportFormat === 'png' ? 'PNG' : 'JPG'}`}
         </button>
-      )}
-    </>
+      )
   )
 
   const studioStatus =
@@ -820,7 +823,7 @@ export function StitcherEditor() {
 
   return (
     <>
-      <AppNav actions={navActions} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
+      <AppNav actions={navActions} primaryAction={navPrimary} mobileEmpty={welcome} status={studioStatus} center={<ModeSwitch mode={mode} onMode={setMode} />} />
       <div
         className={`editor ${dragging ? 'is-dragging' : ''}`}
         onDragOver={(e) => {
