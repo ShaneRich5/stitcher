@@ -4,10 +4,34 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>stitcher</title>
+    <title>Stitcher: seamless carousels, GIFs and Photo in Photo videos</title>
+    <meta
+      name="description"
+      content="A free image studio in your browser: lay one photo across a row of slides for a seamless carousel, or make GIFs, collages and Photo in Photo videos. Your photos never leave your device."
+    />
+    <meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a1816" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://shanerich5.github.io/stitcher/" />
+    <!-- Link previews (Open Graph and X). No og:image yet: it needs a 1200×630 PNG. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stitcher" />
+    <meta property="og:title" content="Stitcher: seamless carousels, GIFs and Photo in Photo videos" />
+    <meta
+      property="og:description"
+      content="A free image studio in your browser. No uploads, no watermark, no account."
+    />
+    <meta property="og:url" content="https://shanerich5.github.io/stitcher/" />
+    <meta name="twitter:card" content="summary" />
+    <!--
+      GitHub Pages can't send response headers, so the only Content-Security-Policy available is
+      this meta tag. It blocks plugins (<object>, <embed>) and <base> tags pointing elsewhere, and
+      nothing Stitcher uses. A fuller policy is in docs/production-readiness.md.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Stitcher runs entirely in your browser, so it needs JavaScript turned on.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
