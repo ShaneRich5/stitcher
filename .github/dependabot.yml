@@ -1,19 +1,17 @@
-# Weekly update pull requests, grouped so there are at most a few a week. Security fixes come as
-# soon as an advisory is published. Every one runs the Test workflow before it can be merged.
+# Group npm and GitHub Actions version updates, including majors, each Monday.
+# Dependabot security updates are configured separately in repository settings.
 version: 2
+multi-ecosystem-groups:
+  weekly-dependencies:
+    schedule:
+      interval: weekly
+      day: monday
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-dependencies
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
-    groups:
-      actions:
-        patterns: ['*']
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-dependencies
