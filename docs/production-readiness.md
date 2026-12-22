@@ -12,10 +12,15 @@ Sentry settings, design calls), it's marked **Owner**.
 
 ## Summary
 
-No blockers in the app itself: lint, 216 unit tests, the production build and all 53 end-to-end
-tests pass on `main`, the last deploys succeeded, no secrets are in the history, and crash reports
-send only what the privacy page lists. The one blocker was a dependency advisory in code that ships
-to the browser (fixed in #65). The rest are hardening and polish.
+The original audit at `49b8d3a` recorded passing lint, 216 unit tests, the production build,
+53 end-to-end tests, successful recent deploys, and no findings in the branch-history secret scan.
+It identified a production dependency advisory that #65 addressed. #66 added CI checks and
+Dependabot configuration, and #67 added page metadata and a minimal Content Security Policy.
+
+On December 22, 2026, an audit of `main` at `dcf1db5` reported zero production advisories and
+one high-severity advisory in the unchanged development dependency `parse5` 8.0.1
+([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)).
+Sentry project settings still require owner verification.
 
 | # | Finding | Rank | Status |
 | --- | --- | --- | --- |
@@ -35,7 +40,7 @@ to the browser (fixed in #65). The rest are hardening and polish.
 | 14 | Open issues #44–#50 look shipped or parked | Nice | **Owner** to close or relabel |
 | 15 | RMBG-1.4 is non-commercial only | Nice | Note for any future paid tier |
 
-## Checks run
+## Original audit checks
 
 | Check | Result |
 | --- | --- |
@@ -45,8 +50,8 @@ to the browser (fixed in #65). The rest are hardening and polish.
 | `npm run test:e2e` | 53 pass (Chromium, about 9 minutes) |
 | Deploy workflow on `main` | Green for the last 8 pushes |
 | Test workflow on pull requests | Green on the last merged PRs |
-| `npm audit` | 21 advisories (2 critical, 7 high); 2 in production dependencies. 0 after #65 |
-| gitleaks 8.30.0 over every branch's history | No leaks |
+| `npm audit` | 21 advisories (2 critical, 7 high), including 2 in production dependencies |
+| gitleaks 8.30.0 over every branch's history | No findings in the scanned branch history |
 
 ## Findings
 
@@ -58,8 +63,8 @@ build and dev tools; the worst is **vite** (critical: a dev server exposed on th
 made to run code or serve files outside the project). That one matters for `npm run dev` on a
 shared network, not for the deployed site.
 
-`npm audit fix` without `--force` fixes all 21 in `package-lock.json` alone, inside the ranges in
-`package.json`. Never use `--force`: it can jump majors.
+`npm audit fix` without `--force` addressed the advisories reported when #65 was prepared, with changes confined to
+`package-lock.json`. The current-main result is dated in the summary above. Never use `--force`: it can jump majors.
 
 ### 2–4. CI gaps (Should, fixed in #66)
 
@@ -120,20 +125,20 @@ GitHub Pages serves HTTPS with HSTS but doesn't let a site set response headers.
 
 ### 8. Privacy and crash reports (Should, Owner to confirm)
 
-The code matches the privacy page:
+The original audit reviewed the client-side crash reporting implementation.
 
-- `toCrashReport` rebuilds every Sentry event from the fields `CRASH_REPORT_FIELDS` lists; nothing
-  the SDK adds gets through. Messages and stack frames are scrubbed of file names and `blob:`,
-  `data:` and `file:` URLs.
+- `toCrashReport` rebuilds outgoing events from the `CRASH_REPORT_FIELDS` allowlist and scrubs
+  messages and stack frames for file names and `blob:`, `data:` and `file:` URLs.
 - Sentry starts only in a build with a DSN and only while reports are on; turned off, it's never
   started. Default integrations, breadcrumbs, sessions, tracing and replay are off.
 - Photos never leave the device: all decoding, cutouts, face detection and encoding run in the
   browser. The only network calls are the app's own files, the model downloads (Hugging Face,
   jsDelivr for the ONNX runtime per `architecture.md`, Google Cloud Storage for the face model), Sentry, and GitHub when
   you choose to report an issue.
-- Source maps are uploaded to Sentry and deleted from `dist/`, so they're never served.
+- With an auth token, the build is configured to upload source maps to Sentry and remove them
+  from `dist/`.
 
-Two Sentry project settings carry part of the promise and can't be checked from the code.
+The audit did not verify the deployed Sentry project settings.
 **Owner:** confirm on devcore-studios/stitcher that "Prevent storing of IP addresses" is on and the
 advanced data scrubbing rule removing `$user.geo.**` exists.
 
@@ -204,8 +209,7 @@ chunks and can be ignored or silenced with `build.chunkSizeWarningLimit`.
 
 ## Only the owner can do
 
-- Review and merge #65, #66, #67 and the pull request that adds this document.
-- Turn on Dependabot security updates, and optionally require the Test workflow before merging.
+- Decide whether to enable Dependabot security updates or require the Test workflow before merging.
 - Confirm the two Sentry privacy settings (finding 8), and that `SENTRY_AUTH_TOKEN` is a scoped
   token (project releases and source maps only).
 - Make an `og:image`.

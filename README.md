@@ -171,9 +171,9 @@ The deploy needs a one-time setup, all in the repository's and Sentry's settings
 - **Crash reports:** the Sentry DSN is in `deploy.yml` (it's public by design). The
   `SENTRY_AUTH_TOKEN` repository secret lets the build upload source maps to Sentry and delete them
   from `dist/`; without it the build simply makes none. Keep it a scoped token, and never commit it.
-- **Sentry project settings** that the [privacy page](https://shanerich5.github.io/stitcher/privacy)
-  relies on: "Prevent storing of IP addresses" on, and a data scrubbing rule removing `$user.geo.**`
-  (see `src/lib/crash-reports.ts`).
+- **Sentry project settings:** the owner should verify that "Prevent storing of IP addresses" is on
+  and a data scrubbing rule removes `$user.geo.**`. The [privacy page](https://shanerich5.github.io/stitcher/privacy)
+  relies on both settings (see `src/lib/crash-reports.ts`).
 
 To roll back, revert the bad merge on `main` (a pull request, like any change); the revert deploys
 like any push. Re-running an older "Deploy to GitHub Pages" run also works for an emergency, but the
