@@ -159,7 +159,27 @@ window) or `--ui` (Playwright's step-by-step viewer), e.g. `npm run demo -- --ui
 the app and serves it on port 4173, so a run fails if something else is already using that port.
 The demo videos are `.webm`; `ffmpeg -i in.webm out.mp4` converts one for sharing.
 
-Every push to `main` deploys to GitHub Pages through `.github/workflows/`.
+Every push to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`.
+
+### Deploying
+
+The deploy needs a one-time setup, all in the repository's and Sentry's settings:
+
+- **Pages:** Settings → Pages → Source is **GitHub Actions**. The site is served under
+  `/stitcher/` (`base` in `vite.config.ts`), and `404.html` is a copy of `index.html` so deep links
+  like `/stitcher/carousel` open the app.
+- **Crash reports:** the Sentry DSN is in `deploy.yml` (it's public by design). The
+  `SENTRY_AUTH_TOKEN` repository secret lets the build upload source maps to Sentry and delete them
+  from `dist/`; without it the build simply makes none. Keep it a scoped token, and never commit it.
+- **Sentry project settings:** the owner should verify that "Prevent storing of IP addresses" is on
+  and a data scrubbing rule removes `$user.geo.**`. The [privacy page](https://shanerich5.github.io/stitcher/privacy)
+  relies on both settings (see `src/lib/crash-reports.ts`).
+
+To roll back, revert the bad merge on `main` (a pull request, like any change); the revert deploys
+like any push. Re-running an older "Deploy to GitHub Pages" run also works for an emergency, but the
+next push to `main` replaces it.
+
+See [production readiness](docs/production-readiness.md) for the latest audit.
 
 ---
 
@@ -179,4 +199,5 @@ Every push to `main` deploys to GitHub Pages through `.github/workflows/`.
 
 - [Architecture](docs/architecture.md): how the code is organized, the coordinate model and the export pipeline.
 - [Roadmap](docs/roadmap.md): the feature gap with SCRL and the planned order of work.
+- [Production readiness](docs/production-readiness.md): the latest audit, what's fixed and what's left.
 - [`.cursorrules`](.cursorrules): project conventions (client-only, kebab-case filenames, etc.).
