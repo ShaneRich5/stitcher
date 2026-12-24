@@ -10,6 +10,11 @@ type Props = {
   onReorder: (from: number, to: number) => void
   onPlace: (hostIds: string[], placement: InsetPlacement) => void
   onHold: (ids: string[], ms: number | null) => void
+  /** The photos ticked in Bulk edit, in play order; null while it's closed. */
+  checked: string[] | null
+  onChecked: (ids: string[] | null) => void
+  onShuffle: (hostIds: string[]) => void
+  onDeleteChecked: () => void
 }
 
 /** What a row says about its photo's window: which photo shows inside it, if any. */
@@ -23,12 +28,11 @@ function windowNote(doc: PipDoc, index: number): string {
 }
 
 /** The photos in play order. Drag a row to reorder; each keeps its own window and timing. */
-export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace, onHold }: Props) {
-  const [bulk, setBulk] = useState(false)
-  const [checked, setChecked] = useState<string[]>([])
+export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace, onHold, checked, onChecked, onShuffle, onDeleteChecked }: Props) {
+  const bulk = checked !== null
+  const chosen = checked ?? []
   const [openId, setOpenId] = useState<string | null>(null)
   const valid = doc.items.filter((_, i) => windowOwner(doc, i) !== null).map((i) => i.id)
-  const chosen = doc.items.map((item) => item.id).filter((id) => checked.includes(id))
   const chosenWindows = chosen.filter((id) => valid.includes(id))
   const holdOptions = (
     <>
@@ -59,10 +63,10 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace, onHol
   return (
     <div className="pip-photo-list">
       <div className="pip-bulk-controls">
-        <button type="button" className="btn btn-outline" aria-expanded={bulk} onClick={() => { setBulk(!bulk); setChecked([]); setOpenId(null) }}>Bulk edit</button>
+        <button type="button" className="btn btn-outline" aria-expanded={bulk} onClick={() => { onChecked(bulk ? null : []); setOpenId(null) }}>Bulk edit</button>
         {bulk ? (
           <>
-            <button type="button" className="btn btn-outline" onClick={() => setChecked(chosen.length === doc.items.length ? [] : doc.items.map((item) => item.id))}>{chosen.length === doc.items.length ? 'Clear all' : 'Select all'}</button>
+            <button type="button" className="btn btn-outline" onClick={() => onChecked(chosen.length === doc.items.length ? [] : doc.items.map((item) => item.id))}>{chosen.length === doc.items.length ? 'Clear all' : 'Select all'}</button>
             <span className="studio-hint">{chosen.length} selected</span>
             <div className="pip-bulk-fields">
               <label>Placement
@@ -76,7 +80,22 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace, onHol
                 </select>
               </label>
             </div>
+            <div className="pip-bulk-actions">
+              <button type="button" className="btn btn-outline" disabled={!chosenWindows.length} title="Move the selected photos’ windows to new random spots" onClick={() => onShuffle(chosenWindows)}>
+                <Icon name="shuffle" size={16} />
+                Shuffle selected
+              </button>
+              <button type="button" className="btn btn-outline pip-bulk-delete" disabled={!chosen.length} onClick={onDeleteChecked}>
+                <Icon name="trash" size={16} />
+                Delete selected
+              </button>
+            </div>
           </>
+        ) : valid.length ? (
+          <button type="button" className="btn btn-outline" title="Move every window to a new random spot, apart from the ones before and after it" onClick={() => onShuffle(valid)}>
+            <Icon name="shuffle" size={16} />
+            Shuffle positions
+          </button>
         ) : null}
       </div>
     <ol className="photo-rows">
@@ -112,7 +131,7 @@ export function PipPhotos({ doc, selectedId, onSelect, onReorder, onPlace, onHol
             onDragEnd={finish}
           >
             <div className="pip-photo-row-head">
-            {bulk ? <input type="checkbox" aria-label={`Select photo ${i + 1} for bulk placement`} checked={chosen.includes(item.id)} onChange={(e) => setChecked((ids) => e.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))} /> : null}
+            {bulk ? <input type="checkbox" aria-label={`Select photo ${i + 1}`} checked={chosen.includes(item.id)} onChange={(e) => onChecked(e.target.checked ? [...chosen, item.id] : chosen.filter((id) => id !== item.id))} /> : null}
             <span className="layer-grip" aria-hidden="true">
               <Icon name="grip" size={14} />
             </span>

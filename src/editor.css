@@ -4485,7 +4485,11 @@ select:focus-visible {
 .pip-photo-start { font: 12px var(--mono); color: var(--text); }
 .pip-hold-adjust { display: flex; gap: 5px; align-items: center; justify-content: space-between; }
 .pip-hold-adjust output { font: 13px var(--mono); }
-.pip-bulk-fields { display: grid; gap: 8px; width: 100%; }
+.pip-bulk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; width: 100%; }
+.pip-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.pip-bulk-actions .btn { flex: 1; }
+.pip-bulk-delete:not(:disabled) { color: #b42318; }
+@media (prefers-color-scheme: dark) { .pip-bulk-delete:not(:disabled) { color: #f97066; } }
 .pip-default-hold { display: grid; gap: 4px; }
 .pip-default-hold select { min-width: 0; flex: 1; min-height: 36px; }
 @media (max-width: 820px) {

@@ -176,6 +176,8 @@ PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale }
   default, the trend's pull-back), this photo sits in the next one's frame; zooming in, the next
   photo sits in this photo's window, at the same place. Either way the strip's order is the play order. `windowOwner(doc, scene)` says
   whose window shows inside a photo's frame, so the editor, the inspector and the renderer agree.
+  `appendItems` (new photos) and `shuffleWindows` deal random spots around the edge, never the same
+  spot or the one beside it for two windows in a row. The room for that shrinks as windows get bigger.
 - **Timeline.** Photo 0 holds, then zooms to photo 1, which holds, and so on (`pipTimeline`). A photo's
   own `holdMs` / `transitionMs` override the doc's. Looping adds the last photo's zoom back to the
   first, so time `duration` looks exactly like time 0 and `pipPhaseAt` wraps; without the loop
