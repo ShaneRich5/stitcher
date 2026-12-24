@@ -12,6 +12,8 @@ type Props = {
   onCount: (count: number) => void
   onFormat: (width: number, height: number) => void
   onFiles: (files: File[]) => void
+  /** Start from a template instead. Left out while there are none. */
+  onTemplates?: () => void
 }
 
 const GAP = 12
@@ -23,7 +25,7 @@ const MAX_PREVIEW_H = 236
  * and format change. Every quick count gets a slide element up front, so slides grow in and fade
  * out instead of popping.
  */
-export function CarouselWelcome({ doc, onCount, onFormat, onFiles }: Props) {
+export function CarouselWelcome({ doc, onCount, onFormat, onFiles, onTemplates }: Props) {
   const [menu, setMenu] = useState<'count' | 'format' | null>(null)
   const [width, setWidth] = useState(0)
   const previewRef = useRef<HTMLDivElement>(null)
@@ -89,6 +91,12 @@ export function CarouselWelcome({ doc, onCount, onFormat, onFiles }: Props) {
         />
       </label>
       <p className="welcome-hint">or drop one anywhere on the page, or paste it</p>
+      {onTemplates ? (
+        <button type="button" className="btn btn-outline welcome-templates" onClick={onTemplates}>
+          <Icon name="templates" />
+          Start from a template
+        </button>
+      ) : null}
 
       <div ref={previewRef} className="welcome-slides" aria-hidden="true" style={{ height }}>
         {width > 0

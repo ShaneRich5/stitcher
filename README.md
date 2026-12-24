@@ -35,6 +35,11 @@ The landing page at `/` links to each tool.
 - **Crop**: double-click a photo (or **Crop**) to choose the part that shows: drag the photo inside
   its frame, zoom it, pick a shape or pull the handles. The frame keeps its shape when the photo is
   replaced, and the crop can always be changed or taken off.
+- **Templates**: save a layout you like and use it again. A template keeps the slides, photo
+  positions, effects and background, with an empty slot in place of each photo; the photos
+  themselves aren't saved in it. Using one moves the photos you already have into its slots, and
+  **Add images** fills the rest in order, or double-click a slot to choose its photo. Empty slots
+  are left out of the export. Templates stay in this browser.
 - **Cut out** a photo's subject on your device: remove the background, cut it out to a new layer
   over the untouched photo, or **Portrait** to blur the photo behind a sharp subject. Cutouts are
   trimmed to the subject without moving it. When a photo has several subjects, **Choose subject**

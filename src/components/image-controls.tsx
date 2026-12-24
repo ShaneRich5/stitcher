@@ -1,10 +1,10 @@
 import { useRef } from 'react'
-import { FRAME_MAX_ZOOM, isLowRes, layerUpscale, photoBox } from '../lib/carousel'
+import { FRAME_MAX_ZOOM, isEmptySlot, isLowRes, layerUpscale, photoBox } from '../lib/carousel'
 import { DATE_STAMP_FORMATS } from '../lib/date-stamp'
 import { FILM_LOOKS, isNeutralLook, NEUTRAL_LOOK, withFilm } from '../lib/film-looks'
 import { getImage } from '../lib/image-registry'
-import { lookSwatch, OUTLINE_MAX } from '../lib/layer-effects'
-import { CROP_SHAPES, CUTOUT_OPTIONS, FIT_OPTIONS, type CutoutMode } from '../lib/layer-options'
+import { lookSwatch } from '../lib/layer-effects'
+import { CROP_SHAPES, CUTOUT_OPTIONS, FIT_OPTIONS, OUTLINE_MAX, type CutoutMode } from '../lib/layer-options'
 import { IMAGE_ACCEPT, listFiles } from '../lib/load-image'
 import type { DateStampFormat, FilmLookId, FitMode, Layer, LayerLook, LayerOutline, LayerShadow } from '../types'
 import { Icon, type IconName } from './icons'
@@ -158,6 +158,8 @@ export function ImageControls({
   const isSheet = variant === 'sheet'
   const compact = !isSheet && detail === 'compact'
 
+  // An empty slot can be placed and styled; the rest needs a photo.
+  const empty = isEmptySlot(layer)
   const lowRes = isLowRes(layer)
   const drawn = photoBox(layer)
   const lowResDetail =
@@ -307,7 +309,7 @@ export function ImageControls({
       <div className="controls-line">
         <div className="tool-row">
           <ToolButton icon="rotate" label="Rotate 90°" onClick={onRotate90} />
-          <ToolButton icon="flip" label="Flip" onClick={onFlip} pressed={layer.flipX} />
+          {empty ? null : <ToolButton icon="flip" label="Flip" onClick={onFlip} pressed={layer.flipX} />}
           <ToolButton
             icon={layer.lockAspect ? 'lock' : 'unlock'}
             label={layer.lockAspect ? 'Aspect locked' : 'Aspect unlocked'}
@@ -321,26 +323,30 @@ export function ImageControls({
             pressed={!layer.snapOff}
           />
           <ToolButton icon="fill-slide" label="Fill this slide" onClick={onFillSlide} />
-          <ToolButton icon="crop" label="Crop" onClick={onCrop} pressed={!!layer.frame} />
+          {empty ? null : <ToolButton icon="crop" label="Crop" onClick={onCrop} pressed={!!layer.frame} />}
           <ToolButton icon="forward" label="Bring forward" onClick={onForward} />
           <ToolButton icon="backward" label="Send backward" onClick={onBackward} />
           <ToolButton icon="copy" label="Duplicate" onClick={onDuplicate} />
           {isSheet ? (
-            cutoutActions
+            empty ? null : cutoutActions
           ) : (
             <>
-              <details ref={cutoutMenuRef} className="popover tool-popover">
-                <summary className="tool-btn" title={cutoutLabel} aria-label={cutoutLabel}>
-                  <Icon name="cutout" />
-                </summary>
-                <div className="popover-panel tool-menu">{cutoutActions}</div>
-              </details>
-              <details className="popover tool-popover">
-                <summary className="tool-btn" title="Look" aria-label="Look">
-                  <Icon name="look" />
-                </summary>
-                <div className="popover-panel effects-panel look-panel">{looks}</div>
-              </details>
+              {empty ? null : (
+                <>
+                  <details ref={cutoutMenuRef} className="popover tool-popover">
+                    <summary className="tool-btn" title={cutoutLabel} aria-label={cutoutLabel}>
+                      <Icon name="cutout" />
+                    </summary>
+                    <div className="popover-panel tool-menu">{cutoutActions}</div>
+                  </details>
+                  <details className="popover tool-popover">
+                    <summary className="tool-btn" title="Look" aria-label="Look">
+                      <Icon name="look" />
+                    </summary>
+                    <div className="popover-panel effects-panel look-panel">{looks}</div>
+                  </details>
+                </>
+              )}
               <details className="popover tool-popover">
                 <summary className="tool-btn" title="Effects" aria-label="Effects">
                   <Icon name="sparkle" />
@@ -361,7 +367,14 @@ export function ImageControls({
               e.target.value = ''
             }}
           />
-          <ToolButton icon="replace" label="Replace" onClick={() => replaceRef.current?.click()} />
+          {empty ? (
+            <button type="button" className="picker-action is-done" onClick={() => replaceRef.current?.click()}>
+              <Icon name="image" size={16} />
+              Add a photo
+            </button>
+          ) : (
+            <ToolButton icon="replace" label="Replace" onClick={() => replaceRef.current?.click()} />
+          )}
           <ToolButton icon="trash" label="Delete" onClick={onDelete} danger />
           {onDetail ? (
             <button
@@ -379,10 +392,12 @@ export function ImageControls({
 
       {isSheet ? (
         <>
-          <div className="control-fields effects-fields">
-            <span className="control-label">Look</span>
-            {looks}
-          </div>
+          {empty ? null : (
+            <div className="control-fields effects-fields">
+              <span className="control-label">Look</span>
+              {looks}
+            </div>
+          )}
           <div className="control-fields effects-fields">
             <span className="control-label">Effects</span>
             {effects}
@@ -504,7 +519,7 @@ export function EffectsFields({
         <output>{Math.round(blur)} px</output>
       </label>
 
-      <div className="effect-group">
+      {isEmptySlot(layer) ? null : <div className="effect-group">
         <label className="check-line" title="The date in the corner, from when the photo was taken">
           <input
             type="checkbox"
@@ -543,7 +558,7 @@ export function EffectsFields({
             </label>
           </>
         ) : null}
-      </div>
+      </div>}
     </>
   )
 }

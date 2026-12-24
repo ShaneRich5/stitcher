@@ -1,6 +1,9 @@
 import type { IconName } from '../components/icons'
 import type { FitMode } from '../types'
 
+/** The widest outline, in world pixels. Outline canvases are padded by this much on every side. */
+export const OUTLINE_MAX = 40
+
 /** What "Cut out" does with the subject: replace the photo, add it above, or add it over a blur. */
 export type CutoutMode = 'replace' | 'layer' | 'portrait'
 

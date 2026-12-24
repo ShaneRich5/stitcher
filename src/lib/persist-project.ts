@@ -1,5 +1,6 @@
 import { idbDelete, idbGet, idbKeys, idbSet, IMAGE_STORE, PROJECT_STORE } from './idb'
 import { getImage, registerBlob } from './image-registry'
+import { isEmptySlot } from './carousel'
 import type { CarouselDoc } from '../types'
 
 const PROJECT_KEY = 'current'
@@ -10,8 +11,13 @@ let pendingDoc: CarouselDoc | null = null
 /** Image ids already written to IMAGE_STORE, so unchanged images aren't rewritten every save. */
 const knownStoredIds = new Set<string>()
 
+/** Every image the doc shows; a template's empty slots have none. */
+function imageIds(doc: CarouselDoc): Set<string> {
+  return new Set(doc.layers.filter((l) => !isEmptySlot(l)).map((l) => l.imageId))
+}
+
 async function persistImages(doc: CarouselDoc): Promise<void> {
-  const wanted = new Set(doc.layers.map((l) => l.imageId))
+  const wanted = imageIds(doc)
 
   await Promise.all(
     Array.from(wanted).map(async (id) => {
@@ -68,7 +74,7 @@ export async function loadProject(): Promise<CarouselDoc | null> {
   try {
     const doc = await idbGet<CarouselDoc>(PROJECT_STORE, PROJECT_KEY)
     if (!doc) return null
-    const ids = Array.from(new Set(doc.layers.map((l) => l.imageId)))
+    const ids = Array.from(imageIds(doc))
     await Promise.all(
       ids.map(async (id) => {
         const blob = await idbGet<Blob>(IMAGE_STORE, id)
