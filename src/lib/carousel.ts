@@ -1,4 +1,4 @@
-import type { CarouselDoc, FitMode, Layer } from '../types'
+import type { CarouselDoc, FitMode, Layer, LayerFrame } from '../types'
 
 export const MAX_SLIDES = 20
 export const QUICK_COUNTS = [2, 3, 4, 5, 6, 8, 10]
@@ -35,6 +35,15 @@ function naturalSize(layer: Pick<Layer, 'naturalWidth' | 'naturalHeight'>): { w:
   return { w: Math.max(1, layer.naturalWidth || 1), h: Math.max(1, layer.naturalHeight || 1) }
 }
 
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
+
+/** The shape a layer keeps as it's fitted and zoomed: its box when it's cropped, otherwise the photo's. */
+function shapeSize(
+  layer: Pick<Layer, 'naturalWidth' | 'naturalHeight' | 'width'> & Partial<Pick<Layer, 'height' | 'frame'>>,
+): { w: number; h: number } {
+  return layer.frame && layer.height ? { w: Math.max(1, layer.width), h: Math.max(1, layer.height) } : naturalSize(layer)
+}
+
 function scaledBox(
   srcW: number,
   srcH: number,
@@ -59,9 +68,9 @@ function center(b: Box): { cx: number; cy: number } {
  */
 export function baseBox(
   doc: CarouselDoc,
-  layer: Pick<Layer, 'naturalWidth' | 'naturalHeight' | 'fit' | 'x' | 'width'>,
+  layer: Pick<Layer, 'naturalWidth' | 'naturalHeight' | 'fit' | 'x' | 'width'> & Partial<Pick<Layer, 'height' | 'frame'>>,
 ): Box {
-  const { w, h } = naturalSize(layer)
+  const { w, h } = shapeSize(layer)
   if (layer.fit === 'fill') return scaledBox(w, h, totalWidth(doc), doc.slideH, 'cover')
   if (layer.fit === 'fit') return scaledBox(w, h, totalWidth(doc), doc.slideH, 'contain')
   const i = slideIndexAt(doc, layer.x + layer.width / 2)
@@ -113,48 +122,150 @@ export function makeLayer(
   return resetToFit(doc, draft, fit)
 }
 
+// ---------- cropping ----------
+
+export const FRAME_MAX_ZOOM = 4
+
+export function wholeFrame(): LayerFrame {
+  return { zoom: 1, focusX: 0.5, focusY: 0.5 }
+}
+
 /**
- * Swap a layer to an image cut from its own (`crop`, in the old image's pixels) without moving
- * anything on screen: the box shrinks to the crop and shifts by its offset, mirrored and turned
- * the way the layer is. Fill and fit layers become free, since their 100% size would otherwise
- * be recomputed from the smaller image.
+ * Where the whole photo sits in the layer's own unrotated box, in world pixels from the box's
+ * top-left. It's the box itself, or bigger than it when the layer is cropped.
  */
-export function cropLayerImage(layer: Layer, img: LoadedImage, crop: Box): Layer {
+export function photoBox(layer: Pick<Layer, 'width' | 'height' | 'naturalWidth' | 'naturalHeight' | 'frame'>): Box {
+  const { width: bw, height: bh, frame } = layer
+  if (!frame) return { x: 0, y: 0, width: bw, height: bh }
   const { w, h } = naturalSize(layer)
-  const sx = layer.width / w
-  const sy = layer.height / h
-  const width = crop.width * sx
-  const height = crop.height * sy
-  // The crop's center relative to the image's, in the layer's unrotated box.
-  const dx = (crop.x + crop.width / 2 - w / 2) * sx * (layer.flipX ? -1 : 1)
-  const dy = (crop.y + crop.height / 2 - h / 2) * sy
-  const t = (layer.rotation * Math.PI) / 180
-  const { cx, cy } = center(layer)
+  const s = Math.max(bw / w, bh / h) * clamp(frame.zoom, 1, FRAME_MAX_ZOOM)
+  const width = w * s
+  const height = h * s
+  return { x: (bw - width) * clamp(frame.focusX, 0, 1), y: (bh - height) * clamp(frame.focusY, 0, 1), width, height }
+}
+
+/** The part of the photo that shows, as fractions of it, or null when that's all of it. */
+export function visiblePart(layer: Parameters<typeof photoBox>[0]): Box | null {
+  if (!layer.frame) return null
+  const p = photoBox(layer)
+  const width = Math.min(1, layer.width / p.width)
+  const height = Math.min(1, layer.height / p.height)
+  return { x: clamp(-p.x / p.width, 0, 1 - width), y: clamp(-p.y / p.height, 0, 1 - height), width, height }
+}
+
+/** Crop a layer to its box. Nothing moves yet; resizing it from here crops instead of stretching. */
+export function frameLayer(layer: Layer): Layer {
+  return layer.frame ? layer : { ...layer, fit: 'free', lockAspect: false, frame: wholeFrame() }
+}
+
+/** Show the whole photo again, with the part that was showing left where it is. */
+export function unframeLayer(layer: Layer): Layer {
+  if (!layer.frame) return layer
+  const p = photoBox(layer)
+  const at = localToWorld(layer, p.x + p.width / 2, p.y + p.height / 2)
   return {
     ...layer,
-    name: img.name,
-    imageId: img.id,
-    naturalWidth: img.naturalWidth,
-    naturalHeight: img.naturalHeight,
-    fit: 'free',
-    width,
-    height,
-    x: cx + dx * Math.cos(t) - dy * Math.sin(t) - width / 2,
-    y: cy + dx * Math.sin(t) + dy * Math.cos(t) - height / 2,
+    frame: undefined,
+    lockAspect: true,
+    width: p.width,
+    height: p.height,
+    x: at.x - p.width / 2,
+    y: at.y - p.height / 2,
   }
 }
 
-/** A point in a layer's image pixels, in world pixels: scaled into its box, mirrored and turned. */
-export function imageToWorld(layer: Layer, px: number, py: number): { x: number; y: number } {
-  const { w, h } = naturalSize(layer)
-  const dx = (px / w - 0.5) * layer.width * (layer.flipX ? -1 : 1)
-  const dy = (py / h - 0.5) * layer.height
+/** True when a cropped layer shows its whole photo, so the crop does nothing. */
+export function showsWholePhoto(layer: Layer): boolean {
+  const part = visiblePart(layer)
+  return !part || (part.width > 0.999 && part.height > 0.999)
+}
+
+/** The frame with the photo's top-left at (`x`, `y`) in the layer's box, kept covering it. */
+export function placePhoto(layer: Layer, x: number, y: number): LayerFrame {
+  const frame = layer.frame ?? wholeFrame()
+  const p = photoBox({ ...layer, frame })
+  const focus = (at: number, box: number, photo: number, was: number) =>
+    photo - box < 0.01 ? was : clamp(at / (box - photo), 0, 1)
+  return {
+    ...frame,
+    focusX: focus(x, layer.width, p.width, frame.focusX),
+    focusY: focus(y, layer.height, p.height, frame.focusY),
+  }
+}
+
+/** Slide the photo inside its frame by a distance on the canvas, whichever way the layer is turned. */
+export function panPhoto(layer: Layer, dx: number, dy: number): Layer {
+  if (!layer.frame) return layer
+  const p = photoBox(layer)
+  const t = (layer.rotation * Math.PI) / 180
+  const lx = (dx * Math.cos(t) + dy * Math.sin(t)) * (layer.flipX ? -1 : 1)
+  const ly = -dx * Math.sin(t) + dy * Math.cos(t)
+  return { ...layer, frame: placePhoto(layer, p.x + lx, p.y + ly) }
+}
+
+/** Zoom the photo inside its frame, around the middle of the part that shows. */
+export function zoomPhoto(layer: Layer, zoom: number): Layer {
+  if (!layer.frame) return layer
+  const before = photoBox(layer)
+  const next = { ...layer, frame: { ...layer.frame, zoom: clamp(zoom, 1, FRAME_MAX_ZOOM) } }
+  const after = photoBox(next)
+  const k = after.width / before.width
+  const cx = layer.width / 2
+  const cy = layer.height / 2
+  return { ...next, frame: placePhoto(next, cx - (cx - before.x) * k, cy - (cy - before.y) * k) }
+}
+
+/** Give a cropped layer another shape (width over height), keeping its center and its area. */
+export function setFrameRatio(layer: Layer, ratio: number): Layer {
+  const area = layer.width * layer.height
+  const width = Math.sqrt(area * ratio)
+  const height = width / ratio
+  const { cx, cy } = center(layer)
+  return { ...layer, width, height, x: cx - width / 2, y: cy - height / 2 }
+}
+
+/** The world point at (`x`, `y`) in a layer's own unrotated, unmirrored box. */
+function localToWorld(layer: Layer, x: number, y: number): { x: number; y: number } {
+  const dx = (x - layer.width / 2) * (layer.flipX ? -1 : 1)
+  const dy = y - layer.height / 2
   const t = (layer.rotation * Math.PI) / 180
   const { cx, cy } = center(layer)
   return { x: cx + dx * Math.cos(t) - dy * Math.sin(t), y: cy + dx * Math.sin(t) + dy * Math.cos(t) }
 }
 
-/** A world point in a layer's image pixels, or null when it falls outside the image. */
+/**
+ * Swap a layer to an image cut from its own (`crop`, in the old image's pixels) without moving
+ * anything on screen: the box shrinks to the crop and shifts by its offset, mirrored and turned
+ * the way the layer is. Fill and fit layers become free, since their 100% size would otherwise
+ * be recomputed from the smaller image. A cropped layer swapped to an image of the whole photo
+ * keeps its frame; a smaller one stands on its own, without it.
+ */
+export function cropLayerImage(layer: Layer, img: LoadedImage, crop: Box): Layer {
+  const swapped = {
+    ...layer,
+    name: img.name,
+    imageId: img.id,
+    naturalWidth: img.naturalWidth,
+    naturalHeight: img.naturalHeight,
+    fit: 'free' as const,
+  }
+  if (layer.frame && isWholeImage(layer, crop)) return swapped
+  const { w, h } = naturalSize(layer)
+  const p = photoBox(layer)
+  const width = (crop.width * p.width) / w
+  const height = (crop.height * p.height) / h
+  const at = imageToWorld(layer, crop.x + crop.width / 2, crop.y + crop.height / 2)
+  return { ...swapped, frame: undefined, width, height, x: at.x - width / 2, y: at.y - height / 2 }
+}
+
+/** A point in a layer's image pixels, in world pixels: scaled into its box, mirrored and turned. */
+export function imageToWorld(layer: Layer, px: number, py: number): { x: number; y: number } {
+  const { w, h } = naturalSize(layer)
+  const p = photoBox(layer)
+  return localToWorld(layer, p.x + (px / w) * p.width, p.y + (py / h) * p.height)
+}
+
+/** A world point in a layer's image pixels, or null when it falls outside the part that shows. */
 export function worldToImage(layer: Layer, wx: number, wy: number): { x: number; y: number } | null {
   const { w, h } = naturalSize(layer)
   const t = (layer.rotation * Math.PI) / 180
@@ -166,7 +277,8 @@ export function worldToImage(layer: Layer, wx: number, wy: number): { x: number;
   const u = dx / Math.max(1e-6, layer.width) + 0.5
   const v = dy / Math.max(1e-6, layer.height) + 0.5
   if (u < 0 || u > 1 || v < 0 || v > 1) return null
-  return { x: u * w, y: v * h }
+  const p = photoBox(layer)
+  return { x: ((u * layer.width - p.x) / p.width) * w, y: ((v * layer.height - p.y) / p.height) * h }
 }
 
 /**
@@ -187,8 +299,7 @@ export function slideCoverCrop(doc: CarouselDoc, layer: Layer, slide: number): B
   const dy = -rx * Math.sin(t) + ry * Math.cos(t)
   const px = (dx / Math.max(1e-6, layer.width) + 0.5) * w
   const py = (dy / Math.max(1e-6, layer.height) + 0.5) * h
-  const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v))
-  return { x: clamp(px - width / 2, w - width), y: clamp(py - height / 2, h - height), width, height }
+  return { x: clamp(px - width / 2, 0, w - width), y: clamp(py - height / 2, 0, h - height), width, height }
 }
 
 /** True when a crop keeps the whole image, so no new image is needed for it. */
@@ -212,6 +323,11 @@ export function coverSlide(doc: CarouselDoc, layer: Layer, slide: number, img: L
     width: doc.slideW,
     height: doc.slideH,
   }
+}
+
+/** A cropped layer's frame, stretched over slide `slide` exactly. The photo still covers it. */
+export function frameSlide(doc: CarouselDoc, layer: Layer, slide: number): Layer {
+  return { ...layer, fit: 'free', rotation: 0, x: slide * doc.slideW, y: 0, width: doc.slideW, height: doc.slideH }
 }
 
 /** The slide "Fill this slide" covers: the one in view if the layer is on it, else the one under its center. */
@@ -263,7 +379,8 @@ export function duplicateLayer(doc: CarouselDoc, id: string, copyId: string): Ca
  */
 export function layerUpscale(layer: Layer): number {
   const { w, h } = naturalSize(layer)
-  return Math.max(layer.width / w, layer.height / h)
+  const p = photoBox(layer)
+  return Math.max(p.width / w, p.height / h)
 }
 
 export const LOW_RES_UPSCALE = 1.5
@@ -282,7 +399,7 @@ export function layerSlides(doc: CarouselDoc, layer: Layer): number[] {
   return Array.from({ length: Math.max(0, last - first + 1) }, (_, k) => first + k)
 }
 
-/** Swap a layer's image, keeping its center and zoom. */
+/** Swap a layer's image, keeping its center and zoom, or its frame if it has one. */
 export function replaceLayerImage(doc: CarouselDoc, layer: Layer, img: LoadedImage): Layer {
   const zoom = layerZoom(doc, layer)
   const next = {
@@ -292,6 +409,7 @@ export function replaceLayerImage(doc: CarouselDoc, layer: Layer, img: LoadedIma
     naturalWidth: img.naturalWidth,
     naturalHeight: img.naturalHeight,
   }
+  if (layer.frame) return { ...next, frame: wholeFrame() }
   const base = baseBox(doc, next)
   const width = base.width * zoom
   const height = base.height * zoom

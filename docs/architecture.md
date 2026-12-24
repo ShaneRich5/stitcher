@@ -98,7 +98,7 @@ thumbnail strip, and a phone `.dock` with tabs. The styles live in `editor.css`.
 ```ts
 CarouselDoc { slideW, slideH, count, gridCols, gridRows, background: string | null, layers, lightLeaks? }
 Layer { id, name, imageId, naturalWidth, naturalHeight,
-        x, y, width, height, rotation, flipX, fit, lockAspect,
+        x, y, width, height, rotation, flipX, fit, lockAspect, frame?: { zoom, focusX, focusY },
         outline?, shadow?, blur?, look?, dateStamp? }
 
 GifDoc { frames, delayMs, holdLastMs, maxSize, background, reverse, loopOnce, format }
@@ -128,6 +128,11 @@ PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale }
   can cover several slides.
 - `x, y, width, height` describe the unrotated box (top-left, world pixels). `rotation` and
   `flipX` apply around the box center.
+- `frame` crops the photo to the layer's box. `photoBox` says where the whole photo sits in that box
+  (covering it, times `zoom`, placed by `focusX` / `focusY`), and everything that maps between the
+  photo and the canvas goes through it: drawing, faces, the subject picker. Nothing is cut from the
+  photo, so a crop can always be changed, and the box keeps its shape when the photo is replaced.
+  Without a `frame` the box is the whole photo.
 - `fit` is `fill` (cover the row), `fit` (contain in the row) or `free` (placed by hand).
   Fill and fit layers rescale with the row when the format changes or a slide is removed from the
   middle, through `relayout`. Free layers scale with the slide size and are dropped if left past

@@ -6,6 +6,8 @@ import {
   createDoc,
   cropLayerImage,
   duplicateLayer,
+  frameLayer,
+  frameSlide,
   insertLayerAbove,
   isWholeImage,
   layerZoom,
@@ -13,14 +15,20 @@ import {
   moveLayer,
   moveLayerTo,
   normalizeDegrees,
+  panPhoto,
   relayout,
   removeSlide,
   replaceLayerImage,
   resetToFit,
+  setFrameRatio,
   setSlideCount,
+  showsWholePhoto,
   slideCoverCrop,
   slideToCover,
+  unframeLayer,
+  wholeFrame,
   zoomLayer,
+  zoomPhoto,
 } from '../lib/carousel'
 import { cropImage } from '../lib/crop-image'
 import { isoDate, photoDate } from '../lib/date-stamp'
@@ -52,7 +60,7 @@ import { CarouselControls, StyleFields } from './carousel-controls'
 import { CarouselStage } from './carousel-stage'
 import { CarouselWelcome } from './carousel-welcome'
 import { Icon } from './icons'
-import { LayerPicker, SubjectPicker, type ControlsDetail, type CutoutMode } from './image-controls'
+import { CropPanel, LayerPicker, SubjectPicker, type ControlsDetail, type CutoutMode } from './image-controls'
 import { ModeSwitch, type EditorMode } from './mode-switch'
 import { SlideStrip } from './slide-strip'
 import { StartOverDialog } from './start-over-dialog'
@@ -136,6 +144,8 @@ export function StitcherEditor() {
   const pickerOpen = useRef<Promise<void> | null>(null)
   /** Counts subject requests, so a slow answer to older taps can't replace a newer one. */
   const pickRequest = useRef(0)
+  /** The photo being cropped, and how it was if this crop is its first. */
+  const [crop, setCrop] = useState<{ layerId: string; before: Layer | null } | null>(null)
   const noticeTimer = useRef<number | undefined>(undefined)
   const isPhone = useMediaQuery('(max-width: 820px)')
   const canShare = canShareFiles()
@@ -152,6 +162,8 @@ export function StitcherEditor() {
   // Picking ends by itself if its layer is deselected, deleted or given another photo.
   const activePick =
     picking && selected?.id === picking.layerId && selected.imageId === picking.imageId ? picking : null
+  // Cropping ends by itself too, if its layer is deselected, deleted or uncropped.
+  const cropping = crop && selected?.id === crop.layerId && selected.frame ? selected : null
   const selectedFacesOnEdge = selected
     ? facesOnEdges(doc, faces).filter((m) => m.layerId === selected.id).length
     : 0
@@ -238,6 +250,7 @@ export function StitcherEditor() {
     setSelectedId(id)
     if (id) setDockTab('image')
     if (id !== picking?.layerId) setPicking(null)
+    if (id !== crop?.layerId) setCrop(null)
   }
 
   const loadAll = async (files: File[]) => {
@@ -324,7 +337,8 @@ export function StitcherEditor() {
           setCutoutStatus(
             fraction < 1 ? `Downloading the background remover… ${Math.round(fraction * 100)}%` : 'Removing background…',
           ),
-        { trim: true },
+        // In a crop, the cutout stays the photo's size, so it fits the same frame.
+        { trim: !selected.frame },
       )
       placeCutout(layerId, imageId, cutout, mode)
     } catch (e) {
@@ -399,7 +413,7 @@ export function StitcherEditor() {
     cancelPicking()
     setCutoutStatus('Cutting out…')
     try {
-      const cutout = await cutoutFromMask(imageId, selected.name, choice.mask, { trim: true })
+      const cutout = await cutoutFromMask(imageId, selected.name, choice.mask, { trim: !selected.frame })
       placeCutout(layerId, imageId, cutout, mode)
     } catch (e) {
       console.error(e)
@@ -424,11 +438,12 @@ export function StitcherEditor() {
     if (!selected) return
     const { id: layerId, imageId, name, naturalWidth, naturalHeight } = selected
     const slide = slideToCover(doc, selected, activeSlide)
-    const crop = slideCoverCrop(doc, selected, slide)
+    if (selected.frame) return patchLayer(layerId, (d, l) => frameSlide(d, l, slide))
+    const cut = slideCoverCrop(doc, selected, slide)
     try {
-      const img = isWholeImage(selected, crop)
+      const img = isWholeImage(selected, cut)
         ? { id: imageId, name, naturalWidth, naturalHeight }
-        : await cropImage(imageId, name, crop)
+        : await cropImage(imageId, name, cut)
       patchDoc((d) => {
         // Leave the doc alone if the layer was deleted, its photo replaced or the slide removed meanwhile.
         const original = d.layers.find((l) => l.id === layerId)
@@ -439,6 +454,30 @@ export function StitcherEditor() {
       console.error(e)
       say('Could not fill the slide')
     }
+  }
+
+  /** Crop a photo, in its own shape to start with. */
+  const startCrop = (id: string) => {
+    const layer = doc.layers.find((l) => l.id === id)
+    if (!layer || cutoutStatus) return
+    cancelPicking()
+    patchLayer(id, (_, l) => frameLayer(l), `crop-${id}`)
+    setCrop({ layerId: id, before: layer.frame ? null : layer })
+    setSelectedId(id)
+    setDockTab('image')
+  }
+
+  /** Finish cropping. A first crop that leaves nothing out is taken off, so the photo is as it was. */
+  const endCrop = () => {
+    const before = crop?.before
+    setCrop(null)
+    if (!cropping || !before || !showsWholePhoto(cropping)) return
+    const same = (['x', 'y', 'width', 'height'] as const).every((k) => Math.abs(before[k] - cropping[k]) < 0.01)
+    patchLayer(
+      cropping.id,
+      (_, l) => (same ? { ...l, frame: undefined, fit: before.fit, lockAspect: before.lockAspect } : unframeLayer(l)),
+      `crop-${cropping.id}`,
+    )
   }
 
   /** Stamp the selected photo with the date it was taken (its EXIF), or else its file's date. */
@@ -539,6 +578,20 @@ export function StitcherEditor() {
       } else if (mod && key === 'z') {
         e.preventDefault()
         undoPickPoint()
+      }
+      return
+    }
+    if (cropping && !mod) {
+      // While cropping, the arrow keys move the photo inside its frame and nothing deletes it.
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        e.preventDefault()
+        endCrop()
+      } else if (e.key.startsWith('Arrow')) {
+        e.preventDefault()
+        const step = e.shiftKey ? NUDGE * 5 : NUDGE
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        patchLayer(cropping.id, (_, l) => panPhoto(l, dx, dy), `crop-${cropping.id}`)
       }
       return
     }
@@ -653,6 +706,7 @@ export function StitcherEditor() {
         onToggleLock={() => patchLayer(selected.id, (_, l) => ({ ...l, lockAspect: !l.lockAspect }))}
         onToggleSnap={() => patchLayer(selected.id, (_, l) => ({ ...l, snapOff: l.snapOff ? undefined : true }))}
         onFillSlide={() => void fillSlideSelected()}
+        onCrop={() => startCrop(selected.id)}
         onReplace={(f) => void replaceFile(f)}
         onDuplicate={duplicateSelected}
         onCutout={(mode) => void cutOutSelected(mode)}
@@ -695,11 +749,29 @@ export function StitcherEditor() {
       />
     ) : null
 
-  const imageControls = subjectPicker(isPhone ? 'sheet' : 'toolbar') ?? layerControls('quick')
+  const cropPanel = (variant: 'toolbar' | 'sheet') =>
+    cropping ? (
+      <CropPanel
+        variant={variant}
+        layer={cropping}
+        onShape={(ratio) => patchLayer(cropping.id, (_, l) => setFrameRatio(l, ratio))}
+        onZoom={(z) => patchLayer(cropping.id, (_, l) => zoomPhoto(l, z), `crop-zoom-${cropping.id}`)}
+        onCenter={() => patchLayer(cropping.id, (_, l) => ({ ...l, frame: { ...(l.frame ?? wholeFrame()), focusX: 0.5, focusY: 0.5 } }))}
+        onRemove={() => {
+          setCrop(null)
+          patchLayer(cropping.id, (_, l) => unframeLayer(l))
+        }}
+        onDone={endCrop}
+      />
+    ) : null
+
+  const pickerVariant = isPhone ? 'sheet' : 'toolbar'
+  const imageControls = subjectPicker(pickerVariant) ?? cropPanel(pickerVariant) ?? layerControls('quick')
 
   // Studio: the inspector for the selected layer, or the carousel's own settings when none is.
   const studioPanel =
     subjectPicker('sheet') ??
+    cropPanel('sheet') ??
     layerControls('studio') ?? (
       <div className={`inspector is-${isPhone ? 'sheet' : 'panel'}`} role="region" aria-label="Carousel settings">
         <div className="inspector-head">
@@ -735,6 +807,9 @@ export function StitcherEditor() {
           : null
       }
       onPick={addPickPoint}
+      croppingId={cropping?.id ?? null}
+      onCrop={startCrop}
+      onCropDone={endCrop}
       onSelect={select}
       onBackgroundPress={(i) => {
         setSelectedId(null)

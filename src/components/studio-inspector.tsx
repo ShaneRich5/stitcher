@@ -105,6 +105,7 @@ export function Inspector(props: Props) {
     onToggleLock,
     onToggleSnap,
     onFillSlide,
+    onCrop,
     onReplace,
     onDuplicate,
     onCutout,
@@ -229,11 +230,27 @@ export function Inspector(props: Props) {
         <button
           type="button"
           className="btn btn-outline"
+          aria-pressed={!!layer.frame}
+          title="Choose which part of the photo shows, and in what shape. Or double-click the photo"
+          onClick={onCrop}
+        >
+          <Icon name="crop" size={16} />
+          Crop
+        </button>
+      </div>
+      <div className="inspector-buttons">
+        <button
+          type="button"
+          className="btn btn-outline"
           title="Cover the current slide edge to edge, cropping what would spill onto the others"
           onClick={onFillSlide}
         >
           <Icon name="fill-slide" size={16} />
           Fill this slide
+        </button>
+        <button type="button" className="btn btn-outline" onClick={() => replaceRef.current?.click()}>
+          <Icon name="replace" size={16} />
+          Replace
         </button>
       </div>
       <div className="inspector-buttons">
@@ -244,10 +261,6 @@ export function Inspector(props: Props) {
         <button type="button" className="btn btn-outline" onClick={onBackward}>
           <Icon name="backward" size={16} />
           Backward
-        </button>
-        <button type="button" className="btn btn-outline" onClick={() => replaceRef.current?.click()}>
-          <Icon name="replace" size={16} />
-          Replace
         </button>
       </div>
     </div>

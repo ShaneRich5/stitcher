@@ -1,4 +1,5 @@
 import { drawDateStamp } from './date-stamp'
+import { photoBox, visiblePart, type Box } from './carousel'
 import { getImage } from './image-registry'
 import { gradePixels, grainSeed, isNeutralLook, lookKey, NEUTRAL_LOOK, withFilm } from './film-looks'
 import type { FilmLookId, Layer, LayerLook, LayerShadow } from '../types'
@@ -54,6 +55,22 @@ function canvas2d(
   if (!ctx) throw new Error('Canvas is not available')
   ctx.imageSmoothingQuality = 'high'
   return [canvas, ctx]
+}
+
+/** Draw the `part` of an image that shows (fractions of it, or null for all of it) into a box. */
+function drawPart(
+  ctx: CanvasRenderingContext2D,
+  source: HTMLImageElement | HTMLCanvasElement,
+  part: Box | null,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  if (!part) return ctx.drawImage(source, x, y, width, height)
+  const w = 'naturalWidth' in source ? source.naturalWidth || source.width : source.width
+  const h = 'naturalHeight' in source ? source.naturalHeight || source.height : source.height
+  ctx.drawImage(source, part.x * w, part.y * h, part.width * w, part.height * h, x, y, width, height)
 }
 
 // ---------- blur ----------
@@ -208,8 +225,9 @@ const outlineCache = new Map<string, Silhouette>()
  */
 function outlineSilhouette(
   layer: Layer,
-  source: CanvasImageSource,
+  source: HTMLImageElement | HTMLCanvasElement,
   sourceKey: string,
+  part: Box | null,
   width: number,
   color: string,
 ): Silhouette {
@@ -218,11 +236,12 @@ function outlineSilhouette(
   const scale = Math.min(1, Math.sqrt(OUTLINE_MAX_AREA / (fullW * fullH)))
   const w = Math.max(1, Math.ceil(fullW * scale))
   const h = Math.max(1, Math.ceil(fullH * scale))
-  const fieldKey = `${sourceKey}|${w}x${h}`
+  const crop = part ? [part.x, part.y, part.width, part.height].map((n) => n.toFixed(4)).join() : ''
+  const fieldKey = `${sourceKey}|${w}x${h}|${crop}`
 
   const { field } = cached(fieldCache, fieldKey, () => {
     const [, ctx] = canvas2d(w, h, true)
-    ctx.drawImage(source, OUTLINE_MAX * scale, OUTLINE_MAX * scale, layer.width * scale, layer.height * scale)
+    drawPart(ctx, source, part, OUTLINE_MAX * scale, OUTLINE_MAX * scale, layer.width * scale, layer.height * scale)
     return { field: distanceField(ctx.getImageData(0, 0, w, h)), w, h, scale }
   })
 
@@ -348,7 +367,8 @@ export function lookSwatch(layer: Layer, film: FilmLookId | null): string | unde
  * Draw a layer into its own unrotated box, (0, 0) to (width, height), with the context already
  * moved, turned and mirrored into place: the outline first, then the image, blurred and then
  * graded, then the date stamp. The shadow falls from the outline when there is one, otherwise from
- * the image. `pxPerWorld` is canvas pixels per world pixel. `shadow: false` skips the shadow, for
+ * the image. A cropped layer blurs and grades its whole photo, then draws the part that shows.
+ * `pxPerWorld` is canvas pixels per world pixel. `shadow: false` skips the shadow, for
  * the stage's faded copy under the slides. `row` is the slides' size, so the date stamp can sit in
  * the part of the photo that's on them.
  */
@@ -361,21 +381,24 @@ export function drawLayerContent(
   const image = getImage(layer.imageId)?.image
   if (!image || layer.width < 1 || layer.height < 1) return
   const blur = layer.blur ?? 0
-  const source = blur > 0 ? blurredImage(layer, image, blur) : image
+  const part = visiblePart(layer)
+  const { width, height } = photoBox(layer)
+  const photo = part ? { ...layer, width, height } : layer
+  const source = blur > 0 ? blurredImage(photo, image, blur) : image
   const sourceKey = blur > 0 ? `${layer.imageId}|blur${blur.toFixed(1)}` : layer.imageId
   const outlineWidth = Math.min(OUTLINE_MAX, layer.outline?.width ?? 0)
 
   ctx.save()
   if (shadow && layer.shadow && layer.shadow.opacity > 0) applyShadow(ctx, layer.shadow, pxPerWorld)
   if (layer.outline && outlineWidth > 0) {
-    const silhouette = outlineSilhouette(layer, source, sourceKey, outlineWidth, layer.outline.color)
+    const silhouette = outlineSilhouette(layer, source, sourceKey, part, outlineWidth, layer.outline.color)
     ctx.drawImage(silhouette.canvas, -OUTLINE_MAX, -OUTLINE_MAX, silhouette.width, silhouette.height)
     ctx.shadowColor = 'transparent'
   }
   // Graded after the blur, so the grain stays sharp on a blurred background.
   const look = layer.look && !isNeutralLook(layer.look) ? layer.look : null
-  const graded = look ? gradedImage(layer, source, sourceKey, look, pxPerWorld) : source
-  ctx.drawImage(graded, 0, 0, layer.width, layer.height)
+  const graded = look ? gradedImage(photo, source, sourceKey, look, pxPerWorld) : source
+  drawPart(ctx, graded, part, 0, 0, layer.width, layer.height)
   ctx.restore()
   if (layer.dateStamp) drawDateStamp(ctx, layer, pxPerWorld, row)
 }

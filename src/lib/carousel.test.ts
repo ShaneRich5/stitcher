@@ -3,22 +3,37 @@ import {
   baseBox,
   coverSlide,
   createDoc,
+  cropLayerImage,
+  frameLayer,
+  frameSlide,
+  imageToWorld,
   isWholeImage,
+  layerUpscale,
   layerZoom,
   makeLayer,
   moveLayer,
   moveLayerTo,
   normalizeDegrees,
+  panPhoto,
+  photoBox,
+  placePhoto,
   profileGridCrop,
   relayout,
   removeSlide,
   replaceLayerImage,
+  setFrameRatio,
   setSlideCount,
+  showsWholePhoto,
   slideCoverCrop,
   slideToCover,
+  unframeLayer,
+  visiblePart,
+  worldToImage,
   zoomLayer,
+  zoomPhoto,
   type LoadedImage,
 } from './carousel'
+import { facesOnEdges } from './face-edges'
 import type { CarouselDoc, Layer } from '../types'
 
 // The default doc: three 1080 × 1350 slides, so the row is 3240 wide.
@@ -339,6 +354,128 @@ describe('slideCoverCrop', () => {
     expect(isWholeImage(layer, slideCoverCrop(doc, layer, 0))).toBe(true)
     const sq = makeLayer(doc, square, 'free', 0)
     expect(isWholeImage(sq, slideCoverCrop(doc, sq, 0))).toBe(false)
+  })
+})
+
+describe('cropping', () => {
+  // A 2:1 photo in a 400 × 400 frame: it's 800 wide there, with 400 to spare.
+  const cropped = (patch: Partial<Layer> = {}): Layer => ({
+    ...makeLayer(doc, wide, 'free'),
+    x: 100,
+    y: 200,
+    width: 400,
+    height: 400,
+    frame: { zoom: 1, focusX: 0.5, focusY: 0.5 },
+    ...patch,
+  })
+
+  it('starts showing the whole photo, and can be taken off again', () => {
+    const layer = makeLayer(doc, wide, 'fill')
+    const framed = frameLayer(layer)
+    expect(showsWholePhoto(framed)).toBe(true)
+    expect(framed.fit).toBe('free')
+    expect(photoBox(framed)).toEqual({ x: 0, y: 0, width: layer.width, height: layer.height })
+    const back = unframeLayer(framed)
+    expect(back.frame).toBeUndefined()
+    expect([back.x, back.y, back.width, back.height]).toEqual([layer.x, layer.y, layer.width, layer.height])
+  })
+
+  it('covers the frame without stretching, showing the part in focus', () => {
+    expect(photoBox(cropped())).toEqual({ x: -200, y: 0, width: 800, height: 400 })
+    expect(visiblePart(cropped())).toEqual({ x: 0.25, y: 0, width: 0.5, height: 1 })
+    expect(visiblePart(cropped({ frame: { zoom: 1, focusX: 1, focusY: 0.5 } }))!.x).toBe(0.5)
+    expect(visiblePart(makeLayer(doc, wide, 'free'))).toBeNull()
+  })
+
+  it('keeps the photo covering the frame wherever it is put, even with a bad frame', () => {
+    for (const [x, y] of [[-900, -900], [900, 900], [-200, 0], [-13, 5]] as const) {
+      const l = cropped()
+      const p = photoBox({ ...l, frame: placePhoto(l, x, y) })
+      expect(p.x).toBeLessThanOrEqual(0)
+      expect(p.y).toBeLessThanOrEqual(0)
+      expect(p.x + p.width).toBeGreaterThanOrEqual(400)
+      expect(p.y + p.height).toBeGreaterThanOrEqual(400)
+    }
+    expect(photoBox(cropped({ frame: { zoom: 0.1, focusX: -4, focusY: 9 } }))).toMatchObject({ width: 800, height: 400 })
+  })
+
+  it('pans with the pointer, turned or mirrored', () => {
+    expect(photoBox(panPhoto(cropped(), 50, 0)).x).toBeCloseTo(-150)
+    expect(photoBox(panPhoto(cropped({ flipX: true }), 50, 0)).x).toBeCloseTo(-250)
+    // Turned a quarter clockwise, the photo's width runs down the canvas.
+    expect(photoBox(panPhoto(cropped({ rotation: 90 }), 0, 50)).x).toBeCloseTo(-150)
+    expect(panPhoto(cropped(), 0, 50).frame!.focusY).toBe(0.5)
+  })
+
+  it('zooms the photo around the middle of the frame, from 1 up', () => {
+    const l = cropped({ frame: { zoom: 1, focusX: 0.25, focusY: 0.5 } })
+    const middle = worldToImage(l, 300, 400)!
+    const zoomed = zoomPhoto(l, 2)
+    expect(worldToImage(zoomed, 300, 400)!.x).toBeCloseTo(middle.x)
+    expect(worldToImage(zoomed, 300, 400)!.y).toBeCloseTo(middle.y)
+    expect([zoomed.width, zoomed.height]).toEqual([400, 400])
+    expect(zoomPhoto(l, 0.2).frame!.zoom).toBe(1)
+  })
+
+  it('holds its shape when the photo is replaced', () => {
+    const swapped = replaceLayerImage(doc, cropped({ frame: { zoom: 3, focusX: 0, focusY: 0 } }), { ...square, naturalHeight: 3000 })
+    expect(swapped).toMatchObject({ x: 100, y: 200, width: 400, height: 400, frame: { zoom: 1, focusX: 0.5, focusY: 0.5 } })
+  })
+
+  it('zooms, fits and fills a slide in the frame’s shape, not the photo’s', () => {
+    const l = cropped()
+    expect(zoomLayer(doc, l, layerZoom(doc, l))).toMatchObject({ width: 400, height: 400 })
+    const fit = baseBox(doc, { ...l, fit: 'fit' })
+    expect(fit.width).toBeCloseTo(fit.height)
+    expect(frameSlide(doc, { ...l, rotation: 20 }, 2)).toMatchObject({ x: 2160, y: 0, width: 1080, height: 1350, rotation: 0 })
+  })
+
+  it('maps points between the photo and the canvas, and back', () => {
+    const l = cropped({ rotation: 30, flipX: true, frame: { zoom: 1.5, focusX: 0.8, focusY: 0.1 } })
+    const at = imageToWorld(l, 1300, 200)
+    const back = worldToImage(l, at.x, at.y)!
+    expect(back.x).toBeCloseTo(1300)
+    expect(back.y).toBeCloseTo(200)
+    // The photo's far left is cropped away here.
+    const hidden = imageToWorld(l, 10, 200)
+    expect(worldToImage(l, hidden.x, hidden.y)).toBeNull()
+  })
+
+  it('taking the crop off leaves the photo where it was, turned or mirrored', () => {
+    const l = cropped({ rotation: 30, flipX: true, frame: { zoom: 1.5, focusX: 0.8, focusY: 0.1 } })
+    const back = unframeLayer(l)
+    const was = imageToWorld(l, 1300, 200)
+    const now = imageToWorld(back, 1300, 200)
+    expect(now.x).toBeCloseTo(was.x)
+    expect(now.y).toBeCloseTo(was.y)
+  })
+
+  it('a cutout of the whole photo keeps the frame; a trimmed one leaves it', () => {
+    const l = cropped()
+    const whole = cropLayerImage(l, { ...wide, id: 'cut' }, { x: 0, y: 0, width: 2000, height: 1000 })
+    expect(whole).toMatchObject({ imageId: 'cut', width: 400, height: 400, frame: l.frame })
+    const trimmed = cropLayerImage(l, { ...wide, id: 'cut' }, { x: 500, y: 0, width: 1000, height: 1000 })
+    expect(trimmed.frame).toBeUndefined()
+    expect(trimmed).toMatchObject({ x: 100, y: 200, width: 400, height: 400 })
+  })
+
+  it('counts stretching by the photo’s size, not the frame’s', () => {
+    expect(layerUpscale(cropped({ width: 2000, height: 2000 }))).toBeCloseTo(2)
+  })
+
+  it('takes a shape around its center', () => {
+    const l = setFrameRatio(cropped(), 4 / 5)
+    expect(l.width / l.height).toBeCloseTo(0.8)
+    expect(center(l).cx).toBeCloseTo(300)
+    expect(center(l).cy).toBeCloseTo(400)
+  })
+
+  it('leaves faces the crop hides out of the slide-edge check', () => {
+    // The seam at 1080 runs through the frame's middle, and through the face there.
+    const l = cropped({ x: 880, id: 'l' })
+    const middle = { x: 900, y: 400, width: 200, height: 200 }
+    expect(facesOnEdges(withLayers(doc, l), { wide: [middle] })).toHaveLength(1)
+    expect(facesOnEdges(withLayers(doc, { ...l, x: 1000 }), { wide: [{ x: 0, y: 400, width: 700, height: 200 }] })).toHaveLength(0)
   })
 })
 

@@ -1,4 +1,4 @@
-import { imageBoxToWorld, layerBounds, totalWidth, type Box } from './carousel'
+import { imageBoxToWorld, layerBounds, totalWidth, visiblePart, type Box } from './carousel'
 import type { CarouselDoc, Layer } from '../types'
 
 /**
@@ -22,9 +22,16 @@ const MIN_FACE = 0.02
 /** A nudge moves a face at most this fraction of a slide; past that it's rearranging the photo. */
 const MAX_NUDGE = 0.5
 
-/** A layer's faces as world-space boxes. */
+/** A layer's faces as world-space boxes, without any its crop leaves out. */
 export function layerFaces(layer: Layer, faces: FaceMap): Box[] {
-  return (faces[layer.imageId] ?? []).map((f) => imageBoxToWorld(layer, f))
+  const part = visiblePart(layer)
+  const shows = (f: Box) => {
+    if (!part) return true
+    const x = (f.x + f.width / 2) / layer.naturalWidth
+    const y = (f.y + f.height / 2) / layer.naturalHeight
+    return x > part.x && x < part.x + part.width && y > part.y && y < part.y + part.height
+  }
+  return (faces[layer.imageId] ?? []).filter(shows).map((f) => imageBoxToWorld(layer, f))
 }
 
 /** True when a slide edge (x = k × slideW, between two slides) runs through the face. */

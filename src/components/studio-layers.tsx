@@ -24,6 +24,7 @@ function layerNote(doc: CarouselDoc, layer: Layer): { text: string; warn: boolea
           : `Slides ${on[0]! + 1}–${on[on.length - 1]! + 1}`,
     )
   }
+  if (layer.frame) parts.push('Cropped')
   if (layer.look?.film) parts.push(FILM_LOOKS.find((f) => f.id === layer.look!.film)?.name ?? 'Look')
   else if (layer.look) parts.push('Adjusted')
   if (layer.outline) parts.push('Outline')

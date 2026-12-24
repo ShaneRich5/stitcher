@@ -1,10 +1,10 @@
 import { useRef } from 'react'
-import { isLowRes, layerUpscale } from '../lib/carousel'
+import { FRAME_MAX_ZOOM, isLowRes, layerUpscale, photoBox } from '../lib/carousel'
 import { DATE_STAMP_FORMATS } from '../lib/date-stamp'
 import { FILM_LOOKS, isNeutralLook, NEUTRAL_LOOK, withFilm } from '../lib/film-looks'
 import { getImage } from '../lib/image-registry'
 import { lookSwatch, OUTLINE_MAX } from '../lib/layer-effects'
-import { CUTOUT_OPTIONS, FIT_OPTIONS, type CutoutMode } from '../lib/layer-options'
+import { CROP_SHAPES, CUTOUT_OPTIONS, FIT_OPTIONS, type CutoutMode } from '../lib/layer-options'
 import { IMAGE_ACCEPT, listFiles } from '../lib/load-image'
 import type { DateStampFormat, FilmLookId, FitMode, Layer, LayerLook, LayerOutline, LayerShadow } from '../types'
 import { Icon, type IconName } from './icons'
@@ -37,6 +37,8 @@ export type ImageControlsProps = {
   onToggleSnap: () => void
   /** Cover the current slide edge to edge, cropping what would spill onto the others. */
   onFillSlide: () => void
+  /** Choose which part of the photo shows, and in what shape. */
+  onCrop: () => void
   onReplace: (file: File) => void
   onDuplicate: () => void
   onCutout: (mode: CutoutMode) => void
@@ -134,6 +136,7 @@ export function ImageControls({
   onToggleLock,
   onToggleSnap,
   onFillSlide,
+  onCrop,
   onReplace,
   onDuplicate,
   onCutout,
@@ -156,9 +159,10 @@ export function ImageControls({
   const compact = !isSheet && detail === 'compact'
 
   const lowRes = isLowRes(layer)
+  const drawn = photoBox(layer)
   const lowResDetail =
     `This photo is ${px(layer.naturalWidth)} × ${px(layer.naturalHeight)} px but is stretched to ` +
-    `${px(layer.width)} × ${px(layer.height)} px, so it will look soft when exported. ` +
+    `${px(drawn.width)} × ${px(drawn.height)} px, so it will look soft when exported. ` +
     'Zoom it out or use a larger photo.'
 
   const faceDetail =
@@ -317,6 +321,7 @@ export function ImageControls({
             pressed={!layer.snapOff}
           />
           <ToolButton icon="fill-slide" label="Fill this slide" onClick={onFillSlide} />
+          <ToolButton icon="crop" label="Crop" onClick={onCrop} pressed={!!layer.frame} />
           <ToolButton icon="forward" label="Bring forward" onClick={onForward} />
           <ToolButton icon="backward" label="Send backward" onClick={onBackward} />
           <ToolButton icon="copy" label="Duplicate" onClick={onDuplicate} />
@@ -651,6 +656,72 @@ export function LayerPicker({
         ))}
       </div>
     </details>
+  )
+}
+
+type CropProps = {
+  variant: 'toolbar' | 'sheet'
+  layer: Layer
+  /** Width over height for the frame. */
+  onShape: (ratio: number) => void
+  onZoom: (zoom: number) => void
+  onCenter: () => void
+  /** Show the whole photo again. */
+  onRemove: () => void
+  onDone: () => void
+}
+
+/** Shown in place of the image controls while a photo is being cropped. */
+export function CropPanel({ variant, layer, onShape, onZoom, onCenter, onRemove, onDone }: CropProps) {
+  const ratio = layer.width / layer.height
+  const original = layer.naturalWidth / Math.max(1, layer.naturalHeight)
+  const near = (r: number) => Math.abs(r - ratio) / ratio < 0.005
+  const shape = CROP_SHAPES.find((s) => near(s.ratio))
+  const zoom = layer.frame?.zoom ?? 1
+  return (
+    <div className={`image-controls subject-picker crop-panel is-${variant}`} role="toolbar" aria-label={`Crop ${layer.name}`}>
+      <span className="picker-hint">Drag the photo to choose what shows. Drag the frame’s handles to reshape it.</span>
+      <label className="range-field">
+        <span>Shape</span>
+        <select
+          value={shape?.id ?? (near(original) ? 'original' : '')}
+          onChange={(e) => onShape(CROP_SHAPES.find((s) => s.id === e.target.value)?.ratio ?? original)}
+        >
+          <option value="" disabled>
+            Custom
+          </option>
+          <option value="original">Original</option>
+          {CROP_SHAPES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="range-field">
+        <span>Zoom</span>
+        <input
+          type="range"
+          aria-label="Photo zoom"
+          min={1}
+          max={FRAME_MAX_ZOOM}
+          step={0.01}
+          value={zoom}
+          onChange={(e) => onZoom(Number(e.target.value))}
+        />
+        <output>{Math.round(zoom * 100)}%</output>
+      </label>
+      <div className="tool-row">
+        <ToolButton icon="target" label="Center the photo" onClick={onCenter} />
+        <button type="button" className="picker-action" onClick={onRemove}>
+          Remove crop
+        </button>
+        <button type="button" className="picker-action is-done" onClick={onDone}>
+          <Icon name="check" size={16} />
+          Done
+        </button>
+      </div>
+    </div>
   )
 }
 

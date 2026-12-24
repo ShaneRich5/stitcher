@@ -23,6 +23,11 @@ export type Layer = {
   fit: FitMode
   /** When true, resizing keeps the layer's width/height ratio. */
   lockAspect: boolean
+  /**
+   * Crops the photo to the layer's box, which then holds its shape whatever photo is in it. Left
+   * out, the box is the whole photo.
+   */
+  frame?: LayerFrame
   /** A solid edge around the image's opaque pixels (the sticker look). */
   outline?: LayerOutline
   /** A soft shadow that follows the image's transparency, and its outline when there is one. */
@@ -40,6 +45,12 @@ export type Layer = {
   /** When true, dragging and resizing it on the canvas don't snap to the slide sides and guides. */
   snapOff?: boolean
 }
+
+/**
+ * Which part of the photo a cropped layer shows. The photo covers the box at `zoom` 1, and
+ * `focusX` / `focusY` (0 to 1) place it along whatever is cropped away: 0 shows its left or top.
+ */
+export type LayerFrame = { zoom: number; focusX: number; focusY: number }
 
 /** `ymd` is '98 10 12, `mdy` is 10 12 '98 and `dmy` is 12.10.98. */
 export type DateStampFormat = 'ymd' | 'mdy' | 'dmy'

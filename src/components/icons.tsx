@@ -49,6 +49,7 @@ export type IconName =
   | 'magnet'
   | 'flag'
   | 'fill-slide'
+  | 'crop'
   | 'zoom-in'
   | 'zoom-out'
 
@@ -142,6 +143,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M20 4 8.1 15.9" />
       <path d="M14.5 14.5 20 20" />
       <path d="M8.1 8.1 12 12" />
+    </>
+  ),
+  crop: (
+    <>
+      <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+      <path d="M18 22V8a2 2 0 0 0-2-2H2" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
