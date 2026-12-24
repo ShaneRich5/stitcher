@@ -6,6 +6,7 @@ export type IconName =
   | 'eye'
   | 'download'
   | 'share'
+  | 'upload'
   | 'rotate'
   | 'flip'
   | 'trash'
@@ -143,6 +144,13 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M20 4 8.1 15.9" />
       <path d="M14.5 14.5 20 20" />
       <path d="M8.1 8.1 12 12" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 15V4" />
+      <path d="m7 9 5-5 5 5" />
+      <path d="M5 20h14" />
     </>
   ),
   crop: (

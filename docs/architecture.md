@@ -38,7 +38,7 @@ src/
     collage-photos.tsx        Photo rows with cutout status and retry; drag to reorder
     collage-sequence.tsx      Studio's sequence: a lane per photo (subject in, photo behind, covered)
     collage-inspector.tsx     Studio inspector: timing, motion, overlay, cutout, checks; video fields
-    templates-dialog.tsx      Saved templates: use, save, rename, delete
+    templates-dialog.tsx      Saved and starter templates: use, save, rename, delete, import, export
     pip-maker.tsx             Photo in Photo tool: playback, keyboard, drag/drop, paste, export; Quick or Studio
     pip-quick.tsx             Quick: chips (format, direction, loop), player, photo card, Pace and Windows panels, toolbar
     pip-photos.tsx            Photo rows with what shows inside each; drag to reorder
@@ -76,6 +76,7 @@ src/
     slots.ts                  A template's empty slots: reading order, and filling them with photos
     templates.ts              Carousel templates: made from a doc, applied to one, and parsed from storage
     starter-templates.ts      The eight built-in layouts, as data read through parseTemplate
+    template-files.ts         Templates as a JSON file: writing, checking and reading one
     use-templates.ts          The saved templates, in localStorage
     face-edges.ts             Faces a slide edge splits, and the Nudge that clears them (DOM-free)
     layer-effects.ts          Outline, shadow, blur, look and date stamp, drawn the same on the stage and in export
@@ -143,7 +144,8 @@ PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale }
   `fillSlots` puts photos in by `readingOrder`: slide, then row, then across.
 - A **template** is a `CarouselDoc` whose layers are all empty slots, so it needs no format of its
   own and `relayout` works on it. `parseTemplate` rebuilds one from known fields only and clamps
-  every number, so an old or edited one can't break the editor or carry anything else in. They're a
+  every number, so an old, edited or imported one can't break the editor or carry anything else in.
+  They're a
   few KB each, so they live in localStorage rather than the autosave's IndexedDB, whose version
   can't change while another tab has it open.
 - `fit` is `fill` (cover the row), `fit` (contain in the row) or `free` (placed by hand).

@@ -15,6 +15,9 @@ type Props = {
   onApply: (template: Template) => void
   onRename: (id: string, name: string) => void
   onDelete: (id: string) => void
+  /** Save templates as a file. */
+  onExport: (templates: Template[]) => void
+  onImport: (file: File) => void
   onClose: () => void
 }
 
@@ -34,13 +37,14 @@ function TemplatePreview({ doc }: { doc: CarouselDoc }) {
   return <canvas ref={ref} className="template-preview" aria-hidden="true" />
 }
 
-/** A template to use. Starters have no rename or delete. */
+/** A template to use. Starters have no rename, export or delete. */
 function TemplateCard({
   template,
   onApply,
   onRename,
   onDelete,
-}: { template: Template } & Pick<Props, 'onApply'> & Partial<Pick<Props, 'onRename' | 'onDelete'>>) {
+  onExport,
+}: { template: Template } & Pick<Props, 'onApply'> & Partial<Pick<Props, 'onRename' | 'onDelete' | 'onExport'>>) {
   const [mode, setMode] = useState<'idle' | 'rename' | 'delete'>('idle')
   const { doc, name, id } = template
   const format = FORMAT_PRESETS.find((p) => p.width === doc.slideW && p.height === doc.slideH)?.label
@@ -80,6 +84,11 @@ function TemplateCard({
               {format ? ` · ${format}` : ''}
             </span>
           </span>
+          {onExport ? (
+            <button type="button" className="icon-btn" aria-label={`Export ${name}`} title="Export as a file" onClick={() => onExport([template])}>
+              <Icon name="download" size={16} />
+            </button>
+          ) : null}
           {onRename ? (
             <button type="button" className="icon-btn" aria-label={`Rename ${name}`} title="Rename" onClick={() => setMode('rename')}>
               <Icon name="text" size={16} />
@@ -97,7 +106,8 @@ function TemplateCard({
 }
 
 /** Layouts to start from, saved ones first, and saving the current one. */
-export function TemplatesDialog({ templates, canSave, onSave, onApply, onRename, onDelete, onClose }: Props) {
+export function TemplatesDialog({ templates, canSave, onSave, onApply, onRename, onDelete, onExport, onImport, onClose }: Props) {
+  const importRef = useRef<HTMLInputElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -157,11 +167,36 @@ export function TemplatesDialog({ templates, canSave, onSave, onApply, onRename,
         ) : null}
 
         <section aria-labelledby="my-templates">
-          <h3 id="my-templates">My templates</h3>
+          <div className="templates-section-head">
+            <h3 id="my-templates">My templates</h3>
+            <input
+              ref={importRef}
+              type="file"
+              accept=".json,application/json"
+              className="visually-hidden"
+              tabIndex={-1}
+              aria-label="Template file"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) onImport(file)
+                e.target.value = ''
+              }}
+            />
+            <button type="button" className="btn btn-quiet" title="Add templates from a file" onClick={() => importRef.current?.click()}>
+              <Icon name="upload" size={16} />
+              Import
+            </button>
+            {templates.length > 1 ? (
+              <button type="button" className="btn btn-quiet" title="Save all your templates as one file" onClick={() => onExport(templates)}>
+                <Icon name="download" size={16} />
+                Export all
+              </button>
+            ) : null}
+          </div>
           {templates.length ? (
             <ul className="template-grid">
               {templates.map((t) => (
-                <TemplateCard key={t.id} template={t} onApply={onApply} onRename={onRename} onDelete={onDelete} />
+                <TemplateCard key={t.id} template={t} onApply={onApply} onRename={onRename} onDelete={onDelete} onExport={onExport} />
               ))}
             </ul>
           ) : (
