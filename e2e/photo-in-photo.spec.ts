@@ -245,6 +245,59 @@ test('new windows start small off center, then support presets, bulk placement a
   await expect(page.getByLabel('Window size')).toHaveValue('0.14')
 })
 
+test('Shuffle positions moves the windows, and only the ticked photos’ in Bulk edit', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  await openQuickSettings(page, 'Windows')
+  const spot = async (row: number) => {
+    await rows(page).nth(row).locator('.layer-row-main').click()
+    return [await page.getByLabel('Window across').inputValue(), await page.getByLabel('Window down').inputValue()].join()
+  }
+  const before = [await spot(1), await spot(2)]
+  expect(before[0]).not.toBe(before[1])
+  await page.getByRole('button', { name: 'Shuffle positions' }).click()
+  const after = [await spot(1), await spot(2)]
+  expect(after[0]).not.toBe(before[0])
+  expect(after[1]).not.toBe(before[1])
+  expect(after[0]).not.toBe(after[1])
+
+  await page.getByRole('button', { name: 'Bulk edit' }).click()
+  await expect(page.getByRole('button', { name: 'Shuffle selected' })).toBeDisabled()
+  await page.getByLabel('Select photo 3').check()
+  await page.getByRole('button', { name: 'Shuffle selected' }).click()
+  expect(await spot(1)).toBe(after[0])
+  expect(await spot(2)).not.toBe(after[1])
+})
+
+test('Bulk edit deletes the ticked photos together, by button or key, once confirmed', async ({ page }) => {
+  await openEmpty(page)
+  await addRedGreenBlue(page)
+  await page.getByRole('button', { name: 'Bulk edit' }).click()
+  const button = page.getByRole('button', { name: 'Delete selected' })
+  await expect(button).toBeDisabled()
+  await page.getByLabel('Select photo 1').check()
+  await page.getByLabel('Select photo 3').check()
+  await button.click()
+  const dialog = page.getByRole('alertdialog', { name: 'Delete 2 photos?' })
+  await dialog.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(readout(page)).toHaveText(/^3 photos/)
+
+  // The key asks about the ticked photos too, with the focus still on a checkbox.
+  await page.getByLabel('Select photo 3').focus()
+  await page.keyboard.press('Delete')
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(readout(page)).toHaveText(/^1 photo ·/)
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).first()).toContainText('green.png')
+  await expect(page.getByText('0 selected')).toBeVisible()
+
+  // Deleting the last of them leaves the landing page.
+  await page.getByRole('button', { name: 'Select all' }).click()
+  await button.click()
+  await page.getByRole('alertdialog', { name: 'Delete 1 photo?' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Every photo hidden inside the next.' })).toBeVisible()
+})
+
 test('photo menu can extend one hold, reset it, or set holds in bulk without changing the transition', async ({ page }) => {
   await openEmpty(page)
   await addRedGreenBlue(page)

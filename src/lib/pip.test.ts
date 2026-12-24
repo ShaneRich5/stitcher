@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  appendItems,
   applyInsetToAll,
   applyPhotoHolds,
   aspectPresetFor,
@@ -32,7 +33,9 @@ import {
   pipTimeline,
   pipViewAt,
   removeItem,
+  removeItems,
   resizeDoc,
+  shuffleWindows,
   sizeFor,
   windowContent,
   windowHost,
@@ -376,6 +379,69 @@ describe('inset placement', () => {
     expect(next.items[3]).toBe(doc.items[3])
     expect(placeWindows(next, ['1'], 'center').items[0]!.inset).toEqual(defaultInset())
   })
+
+  const gap = (doc: PipDoc, a: number, b: number) =>
+    Math.hypot(doc.items[a]!.inset.x - doc.items[b]!.inset.x, doc.items[a]!.inset.y - doc.items[b]!.inset.y)
+  const clustered = (n: number, patch: Partial<PipDoc> = {}) => {
+    const doc = withItems(n, { direction: 'out', loop: false, ...patch })
+    return { ...doc, items: doc.items.map((i) => ({ ...i, inset: { x: 0.22, y: 0.22, scale: 0.14 } })) }
+  }
+
+  it('shuffling moves every window, apart from its neighbors, around a loop too', () => {
+    for (const loop of [false, true]) {
+      for (const direction of ['in', 'out'] as const) {
+        for (let run = 0; run < 50; run++) {
+          const doc = clustered(9, { loop, direction })
+          const next = shuffleWindows(doc, doc.items.map((i) => i.id))
+          const windows = loop ? 9 : 8
+          for (let i = 0; i < windows; i++) {
+            expect(next.items[i]!.inset).not.toEqual(doc.items[i]!.inset)
+            expect(next.items[i]!.inset.scale).toBe(0.14)
+            if (loop || i + 1 < windows) expect(gap(next, i, (i + 1) % 9)).toBeGreaterThan(0.28)
+          }
+        }
+      }
+    }
+  })
+  it('shuffling again deals different spots, and uses them evenly', () => {
+    const doc = clustered(9)
+    const ids = doc.items.map((i) => i.id)
+    const spots = (d: PipDoc) => d.items.slice(0, 8).map((i) => `${i.inset.x},${i.inset.y}`)
+    const once = shuffleWindows(doc, ids)
+    const twice = shuffleWindows(once, ids)
+    spots(once).forEach((spot, i) => expect(spots(twice)[i]).not.toBe(spot))
+    expect(new Set(spots(twice)).size).toBeGreaterThanOrEqual(5)
+  })
+  it('shuffling some windows leaves the others, and keeps clear of them', () => {
+    for (let run = 0; run < 50; run++) {
+      const doc = clustered(6)
+      // Photo 3 hosts photo 2's window when zooming out.
+      const next = shuffleWindows(doc, ['3'])
+      expect(next.items.filter((item, i) => item !== doc.items[i]).map((i) => i.id)).toEqual(['2'])
+      expect(gap(next, 2, 1)).toBeGreaterThan(0.28)
+      expect(gap(next, 2, 3)).toBeGreaterThan(0.28)
+    }
+  })
+  it('shuffles two photos on a loop, one photo, and windows too big to move far', () => {
+    const pair = clustered(2, { loop: true })
+    expect(gap(shuffleWindows(pair, ['0', '1']), 0, 1)).toBeGreaterThan(0.28)
+    const one = clustered(1)
+    expect(shuffleWindows(one, ['0']).items).toEqual(one.items)
+    const big = clustered(5)
+    big.items.forEach((i) => { i.inset = { x: 0.5, y: 0.5, scale: PIP_MAX_SCALE } })
+    const next = shuffleWindows(big, big.items.map((i) => i.id))
+    for (let i = 0; i < 4; i++) expect(next.items[i]!.inset).toEqual(clampInset(next.items[i]!.inset))
+    for (let i = 0; i < 3; i++) expect(gap(next, i, i + 1)).toBeGreaterThan(0.1)
+  })
+  it('new photos spread out from each other and from the photos already there', () => {
+    for (let run = 0; run < 50; run++) {
+      const added = Array.from({ length: 5 }, (_, i) => item(`new${i}`, { inset: initialInset(`new${i}`) }))
+      const doc = clustered(3)
+      const next = appendItems(doc, added)
+      expect(next.items.slice(0, 3)).toEqual(doc.items)
+      for (let i = 2; i < 7; i++) expect(gap(next, i, i + 1)).toBeGreaterThan(0.28)
+    }
+  })
   it('shrinks to a 14% off-center final window with decelerating jumps', () => {
     const doc = { ...createPipDoc(), items: [item('a', { inset: initialInset('a') }), item('b')] }
     const widths = Array.from({ length: 7 }, (_, i) => doc.items[0]!.inset.scale / pipViewAt(doc, (6 + i * 4) * 1000 / doc.fps)!.m)
@@ -524,6 +590,7 @@ describe('edits', () => {
     expect(moved.items.map((i) => i.id)).toEqual(['1', '2', '0'])
     expect(moved.items[2]).toMatchObject({ id: '0', holdMs: 250, inset: { x: 0.3, y: 0.3, scale: 0.3 } })
     expect(removeItem(moved, '1').items.map((i) => i.id)).toEqual(['2', '0'])
+    expect(removeItems(moved, ['2', '0', 'gone']).items.map((i) => i.id)).toEqual(['1'])
     expect(moveItem(doc, 0, 9)).toBe(doc)
   })
 

@@ -129,14 +129,69 @@ export function initialInset(seed: string): PipInset {
   return placeInset({ x: 0.5, y: 0.5, scale: 0.14 }, 'varied', seed)
 }
 
-/** Reposition the windows shown in the selected host photos without changing size or timing. */
-export function placeWindows(doc: PipDoc, hostIds: readonly string[], placement: InsetPlacement): PipDoc {
+/** The indexes of the photos whose windows show in the host photos. */
+function ownersIn(doc: PipDoc, hostIds: readonly string[]): Set<number> {
   const selected = new Set(hostIds)
   const owners = new Set<number>()
   doc.items.forEach((item, index) => {
     const owner = windowOwner(doc, index)
     if (selected.has(item.id) && owner !== null) owners.add(owner)
   })
+  return owners
+}
+
+/**
+ * New random spots around the edge for the windows of the photos at `indexes`, keeping their sizes.
+ * Each lands apart from the windows just before and after it and from where it was, and the spots
+ * are used evenly, so a run of zooms never keeps heading for the same place.
+ */
+function dealSpots(doc: PipDoc, indexes: ReadonlySet<number>, random: () => number): PipDoc {
+  const n = doc.items.length
+  const items = [...doc.items]
+  const uses = new Map<string, number>()
+  const distance = (a: PipInset, b: PipInset) => Math.hypot(a.x - b.x, a.y - b.y)
+  for (let i = 0; i < n; i++) {
+    if (!indexes.has(i)) continue
+    const current = clampInset(items[i]!.inset)
+    // Windows still to be dealt will keep clear of this one, so only settled neighbors count.
+    const neighbors = [i - 1, i + 1]
+      .map((j) => (doc.loop ? (j + n) % n : j))
+      .filter((j) => j >= 0 && j < n && j !== i && (j < i || !indexes.has(j)))
+      .map((j) => clampInset(items[j]!.inset))
+    const spots = INSET_PLACEMENTS.filter((p) => p.id !== 'center').map((p) => {
+      const inset = clampInset({ ...current, x: p.x, y: p.y })
+      return { id: p.id, inset, gap: Math.min(1, ...neighbors.map((b) => distance(inset, b))) }
+    })
+    // Big windows have less room to move, so what counts as apart shrinks with it.
+    const apart = Math.min(0.28, 0.5 - current.scale / 2) * 1.05
+    const moved = spots.filter((s) => distance(s.inset, current) > 0.01)
+    const clear = moved.filter((s) => s.gap >= apart)
+    const widest = Math.max(...moved.map((s) => s.gap))
+    const open = clear.length ? clear : moved.filter((s) => s.gap >= widest - 1e-9)
+    const fewest = Math.min(...open.map((s) => uses.get(s.id) ?? 0))
+    const pool = open.filter((s) => (uses.get(s.id) ?? 0) === fewest)
+    const pick = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!
+    uses.set(pick.id, fewest + 1)
+    items[i] = { ...items[i]!, inset: pick.inset }
+  }
+  return { ...doc, items }
+}
+
+/** Shuffle the windows shown in the host photos. Different every time. */
+export function shuffleWindows(doc: PipDoc, hostIds: readonly string[], random: () => number = Math.random): PipDoc {
+  return dealSpots(doc, ownersIn(doc, hostIds), random)
+}
+
+/** Add photos at the end, their windows spread out from each other and from the last one's. */
+export function appendItems(doc: PipDoc, added: readonly PipItem[], random: () => number = Math.random): PipDoc {
+  const start = doc.items.length
+  return dealSpots({ ...doc, items: [...doc.items, ...added] }, new Set(added.map((_, i) => start + i)), random)
+}
+
+/** Reposition the windows shown in the selected host photos without changing size or timing. */
+export function placeWindows(doc: PipDoc, hostIds: readonly string[], placement: InsetPlacement): PipDoc {
+  if (placement === 'varied') return shuffleWindows(doc, hostIds)
+  const owners = ownersIn(doc, hostIds)
   return { ...doc, items: doc.items.map((item, i) => owners.has(i) ? { ...item, inset: placeInset(item.inset, placement, item.id) } : item) }
 }
 
@@ -465,7 +520,11 @@ export function patchItem(doc: PipDoc, id: string, patch: Partial<PipItem>): Pip
 }
 
 export function removeItem(doc: PipDoc, id: string): PipDoc {
-  return { ...doc, items: doc.items.filter((item) => item.id !== id) }
+  return removeItems(doc, [id])
+}
+
+export function removeItems(doc: PipDoc, ids: readonly string[]): PipDoc {
+  return { ...doc, items: doc.items.filter((item) => !ids.includes(item.id)) }
 }
 
 export function moveItem(doc: PipDoc, from: number, to: number): PipDoc {

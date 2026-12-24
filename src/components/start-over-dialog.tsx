@@ -6,13 +6,15 @@ type Props = {
   onCancel: () => void
   /** What starting over throws away. The carousel's wording when left out. */
   description?: string
+  title?: string
+  confirmLabel?: string
 }
 
 const CAROUSEL =
   "This removes every photo from your carousel and resets the slides. Stitcher only keeps your work in this browser, so it can't be brought back. Export first if you want to keep it."
 
 /** Asks before clearing the work, since the only copy of it is in this browser. */
-export function StartOverDialog({ onConfirm, onCancel, description = CAROUSEL }: Props) {
+export function StartOverDialog({ onConfirm, onCancel, description = CAROUSEL, title = 'Start over?', confirmLabel = 'Start over' }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null)
 
   // Focus the safe choice, so a stray Enter keeps the work.
@@ -43,14 +45,14 @@ export function StartOverDialog({ onConfirm, onCancel, description = CAROUSEL }:
         <span className="dialog-icon">
           <Icon name="alert" size={22} />
         </span>
-        <h2 id="start-over-title">Start over?</h2>
+        <h2 id="start-over-title">{title}</h2>
         <p id="start-over-desc">{description}</p>
         <div className="dialog-actions">
           <button ref={cancelRef} type="button" className="btn btn-outline" onClick={onCancel}>
             Keep editing
           </button>
           <button type="button" className="btn btn-danger" onClick={onConfirm}>
-            Start over
+            {confirmLabel}
           </button>
         </div>
       </div>

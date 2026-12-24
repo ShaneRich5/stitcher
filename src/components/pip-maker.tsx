@@ -5,6 +5,7 @@ import { hasSeenExample, markExampleSeen } from '../lib/first-use'
 import { hasImage } from '../lib/image-registry'
 import { listFiles, loadImageFiles } from '../lib/load-image'
 import {
+  appendItems,
   applyInsetToAll,
   applyPhotoHolds,
   createPipDoc,
@@ -22,7 +23,9 @@ import {
   pipDurationMs,
   pipViewAt,
   removeItem,
+  removeItems,
   resizeDoc,
+  shuffleWindows,
   windowContent,
   windowOwner,
   type PipDoc,
@@ -109,6 +112,9 @@ export function PipMaker() {
   const [mode, setMode] = useStoredMode(MODE_KEY)
   /** The photo the toolbar and inspector act on; the one on screen until one is picked. */
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** The photos ticked in Bulk edit; null while it's closed. */
+  const [checkedIds, setCheckedIds] = useState<string[] | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [startOverOpen, setStartOverOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -136,6 +142,8 @@ export function PipMaker() {
   const previewScale = Math.min(1, PREVIEW_MAX / Math.max(doc.width, doc.height))
   const selected = doc.items.find((i) => i.id === selectedId) ?? doc.items[activeIndex] ?? null
   const blocker = exportBlocker(doc, hasImage)
+  /** The ticked photos still here, in play order. */
+  const checked = checkedIds && doc.items.map((i) => i.id).filter((id) => checkedIds.includes(id))
 
   // Paused on a photo in full, its window can be moved: the one showing in that photo's frame.
   const view = pipViewAt(doc, time)
@@ -278,7 +286,7 @@ export function PipMaker() {
     setGuide(false)
     setSampleLoading(false)
     if (replace) markExampleSeen('pip')
-    setDoc((d) => ({ ...d, items: replace ? items : [...d.items, ...items] }))
+    setDoc((d) => appendItems(replace ? { ...d, items: [] } : d, items))
     if (replace) setSelectedId(null)
     setTimeMs(0)
     setPlaying(false)
@@ -289,8 +297,22 @@ export function PipMaker() {
     if (id === selectedId) setSelectedId(null)
   }
 
+  const removeChecked = () => {
+    setDeleteOpen(false)
+    if (!checked?.length) return
+    const next = removeItems(doc, checked)
+    // Stay on the photo that was showing if it's still here, or go back to the first.
+    const index = next.items.findIndex((item) => item.id === selected?.id)
+    setDoc(next)
+    setCheckedIds(next.items.length ? [] : null)
+    if (index < 0) setSelectedId(null)
+    setPlaying(false)
+    setTimeMs(itemStartMs(next, Math.max(0, index)))
+  }
+
   const startOver = () => {
     setStartOverOpen(false)
+    setCheckedIds(null)
     setDoc((d) => ({ ...createPipDoc(), width: d.width, height: d.height }))
     setSelectedId(null)
     setTimeMs(0)
@@ -355,8 +377,20 @@ export function PipMaker() {
   }
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    // A confirmation has the keyboard to itself.
+    if (startOverOpen || deleteOpen) return
+    // With photos ticked, Delete means those, even with the focus still on a checkbox.
+    const onCheckbox = e.target instanceof HTMLInputElement && e.target.type === 'checkbox'
+    if (
+      (e.key === 'Delete' || e.key === 'Backspace') && checked?.length && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      (onCheckbox || !isTypingTarget(e.target)) && !guide
+    ) {
+      e.preventDefault()
+      setDeleteOpen(true)
+      return
+    }
     if (e.defaultPrevented || isTypingTarget(e.target) || !hasItems || e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key.startsWith('Arrow') && selectedId && selected && !startOverOpen && !guide && !exporting) {
+    if (e.key.startsWith('Arrow') && selectedId && selected && !guide && !exporting) {
       const index = doc.items.indexOf(selected)
       // Normally edit the inset visible in this photo. For a clean opening photo,
       // move that photo in the next scene instead and show the result.
@@ -390,7 +424,7 @@ export function PipMaker() {
     } else if (e.key === 'ArrowRight') {
       e.preventDefault()
       step(1)
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !startOverOpen && !guide) {
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !guide) {
       e.preventDefault()
       remove(selected.id)
     }
@@ -480,6 +514,11 @@ export function PipMaker() {
     const index = doc.items.findIndex((item) => item.id === hostIds[0])
     if (index >= 0) select(index)
   }
+  /** Shuffle the windows in these photos. The preview keeps playing, or stays on a photo that changed. */
+  const shuffle = (hostIds: string[]) => {
+    setDoc(shuffleWindows(doc, hostIds))
+    if (!running && !(selected && hostIds.includes(selected.id))) select(doc.items.findIndex((item) => item.id === hostIds[0]))
+  }
   const setPhotoHolds = (ids: string[], ms: number | null) => {
     const next = applyPhotoHolds(doc, ids, ms)
     const index = doc.items.findIndex((item) => item.id === selected?.id)
@@ -489,7 +528,8 @@ export function PipMaker() {
       setTimeMs(itemStartMs(next, index))
     }
   }
-  const photos = <PipPhotos doc={doc} selectedId={selected?.id ?? null} onSelect={select} onPlace={place} onHold={setPhotoHolds} onReorder={(from, to) => setDoc((d) => moveItem(d, from, to))} />
+  const photos = <PipPhotos doc={doc} selectedId={selected?.id ?? null} onSelect={select} onPlace={place} onHold={setPhotoHolds} onReorder={(from, to) => setDoc((d) => moveItem(d, from, to))}
+    checked={checked} onChecked={setCheckedIds} onShuffle={shuffle} onDeleteChecked={() => setDeleteOpen(true)} />
 
   const inspector = (
     <PipInspector
@@ -661,6 +701,15 @@ export function PipMaker() {
           description={`This removes all ${count} ${count === 1 ? 'photo' : 'photos'}, their windows and timing. Stitcher only keeps your work in this browser, so it can't be brought back. Export first if you want to keep it.`}
           onConfirm={startOver}
           onCancel={() => setStartOverOpen(false)}
+        />
+      ) : null}
+      {deleteOpen && checked?.length ? (
+        <StartOverDialog
+          title={`Delete ${checked.length} ${checked.length === 1 ? 'photo' : 'photos'}?`}
+          confirmLabel="Delete"
+          description={`This removes ${checked.length === count ? 'every photo' : checked.length === 1 ? 'the selected photo' : 'the selected photos'} from the video, with their windows and timing. It can't be undone, but the files on your device stay where they are.`}
+          onConfirm={removeChecked}
+          onCancel={() => setDeleteOpen(false)}
         />
       ) : null}
     </>

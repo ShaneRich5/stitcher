@@ -112,7 +112,10 @@ from each photo to reveal the one around it, and on through them all (or zooms i
 - **Windows**: pause on a photo and drag its window on the preview, or drag a corner to resize it
   (the window keeps the video's shape). Arrow keys move it, `+` and `-` resize it. Studio adds
   Across / Down / Size sliders, Center, Reset and Apply to all; Quick has three sizes for every
-  window at once.
+  window at once. New photos get windows spread around the edge, and **Shuffle positions** deals
+  every window a new random spot, apart from the ones before and after it.
+- **Bulk edit**: tick photos to place or shuffle their windows, set their holds, or delete them
+  together (the button or the Delete key, after a confirmation).
 - **Direction**: **Zoom out** (the default) pulls back from each photo to reveal it was inside the
   next one; **Zoom in** goes through each window until the next photo fills the frame. Either way
   the photos play in the order shown.
