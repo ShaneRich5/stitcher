@@ -10,6 +10,18 @@ export const FIT_OPTIONS: { value: FitMode; label: string; hint: string }[] = [
   { value: 'free', label: 'Free', hint: 'Fit inside one slide, then place it anywhere' },
 ]
 
+/** Shapes a crop can take, as width over height. */
+export const CROP_SHAPES: { id: string; label: string; ratio: number }[] = [
+  { id: 'square', label: '1:1', ratio: 1 },
+  { id: '4x5', label: '4:5', ratio: 4 / 5 },
+  { id: '3x4', label: '3:4', ratio: 3 / 4 },
+  { id: '2x3', label: '2:3', ratio: 2 / 3 },
+  { id: '9x16', label: '9:16', ratio: 9 / 16 },
+  { id: '4x3', label: '4:3', ratio: 4 / 3 },
+  { id: '3x2', label: '3:2', ratio: 3 / 2 },
+  { id: '16x9', label: '16:9', ratio: 16 / 9 },
+]
+
 export const CUTOUT_OPTIONS: { mode: CutoutMode; icon: IconName; label: string; hint: string }[] = [
   { mode: 'replace', icon: 'cutout', label: 'Remove background', hint: 'Swap the photo for its subject' },
   { mode: 'layer', icon: 'layers', label: 'Cut out to new layer', hint: 'Keep the photo, with the subject on top' },

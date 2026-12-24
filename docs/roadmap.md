@@ -35,7 +35,7 @@ below link to their issue once one exists.
 | Undo/redo | ✅ | ✅ |
 | Layer reorder | drag & drop | drag & drop in Studio's layer panel; forward / back in Quick |
 | Rotate and flip layers | ✅ | ✅ |
-| Crop / mask image inside a frame | ✅ | ❌ |
+| Crop / mask image inside a frame | ✅ | ✅ (any shape; drag the photo inside it) |
 | Text layers + fonts | ✅ | ❌ |
 | Stickers / shapes | ✅ | ❌ |
 | Background color / gradient | ✅ (gradients are Premium) | Solid color or transparent; no gradients |
@@ -109,7 +109,7 @@ Open:
 2. **Text layers**: Konva `Text` with Google Fonts, size, color, alignment, line height, stroke and
    shadow. Needs a `type` discriminator on `Layer`.
 3. ~~**Rotation and flip**~~: done, including export.
-4. **Crop / mask**: double-click an image to pan and zoom it inside its own bounds (SCRL "frames").
+4. ~~**Crop / mask**~~: done. Double-click an image (or Crop) to pan and zoom it inside its frame.
 5. ~~**Better layer panel**~~: done in Studio mode, with thumbnails, drag-and-drop reorder, hide
    and lock. Duplicate is done too ([#17](https://github.com/ShaneRich5/stitcher/issues/17)).
 6. **Slide management**: up to 20 slides and add/remove from the slide strip are done. Still to

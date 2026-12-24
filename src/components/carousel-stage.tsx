@@ -17,9 +17,12 @@ import Konva from 'konva'
 import {
   imageToWorld,
   normalizeDegrees,
+  photoBox,
+  placePhoto,
   profileGridCrop,
   slideIndexAt,
   totalWidth,
+  visiblePart,
   worldToImage,
   type Box,
 } from '../lib/carousel'
@@ -106,6 +109,19 @@ function getChecker(): HTMLCanvasElement {
     g.fillRect(16, 16, 16, 16)
   }
   return checker
+}
+
+/** Turn a node's transform scale into size, so a cropped photo is cropped afresh instead of stretched. */
+function settleSize(node: Konva.Node) {
+  const { width, height } = nodeBox(node)
+  node.setAttrs({
+    width,
+    height,
+    offsetX: width / 2,
+    offsetY: height / 2,
+    scaleX: node.scaleX() < 0 ? -1 : 1,
+    scaleY: 1,
+  })
 }
 
 /** Unrotated box of a center-anchored node, in world pixels. */
@@ -197,6 +213,12 @@ type Props = {
   /** While set, taps on that layer choose its subject instead of selecting or moving anything. */
   picking: StagePicking | null
   onPick: (point: SubjectPoint) => void
+  /** The layer being cropped: dragging moves its photo inside its frame, and the handles reshape the frame. */
+  croppingId: string | null
+  /** Double-clicked a photo, to crop it. */
+  onCrop: (layerId: string) => void
+  /** Pressed outside the photo being cropped. */
+  onCropDone: () => void
   onSelect: (layerId: string) => void
   /** Pressed empty canvas: the slide under the pointer, or null outside the slides. */
   onBackgroundPress: (slideIndex: number | null) => void
@@ -212,6 +234,9 @@ export function CarouselStage({
   faces,
   picking,
   onPick,
+  croppingId,
+  onCrop,
+  onCropDone,
   onSelect,
   onBackgroundPress,
   onLayerChange,
@@ -259,7 +284,7 @@ export function CarouselStage({
   const stageH = view ? viewport.h : Math.max(1, Math.round(world.height * scale))
   const origin = view ?? { x: -world.x * scale, y: -world.y * scale }
   const snapThreshold = 8 / scale
-  const clean = cleanView && !picking
+  const clean = cleanView && !picking && !croppingId
   const gridCrop = profileGrid && !clean ? profileGridCrop(doc) : null
 
   const selected = doc.layers.find((l) => l.id === selectedId) ?? null
@@ -274,10 +299,13 @@ export function CarouselStage({
   const markDoc = live
     ? { ...doc, layers: doc.layers.map((l) => (l.id === live.id ? { ...l, ...live.patch } : l)) }
     : doc
-  const faceMarks = picking || clean ? [] : distinctBoxes(facesOnEdges(markDoc, faces).map((m) => m.box))
+  const cropping = croppingId ? (markDoc.layers.find((l) => l.id === croppingId && l.frame) ?? null) : null
+  const cropPhoto = cropping ? photoBox(cropping) : null
+  const pickPart = pickLayer ? visiblePart(pickLayer) : null
+  const faceMarks = picking || cropping || clean ? [] : distinctBoxes(facesOnEdges(markDoc, faces).map((m) => m.box))
 
   const trackLive = (layer: Layer, node: Konva.Node) => {
-    if (!faces[layer.imageId]?.length) return
+    if (!faces[layer.imageId]?.length && layer.id !== croppingId) return
     setLive({
       id: layer.id,
       patch: { ...nodeBox(node), rotation: node.rotation(), flipX: node.scaleX() < 0 },
@@ -458,7 +486,7 @@ export function CarouselStage({
    * the layer stays selected. Enter jumps to the selected layer's toolbar (rotate, delete…).
    */
   const onStageKeyDown = (e: ReactKeyboardEvent) => {
-    if (e.target !== e.currentTarget || picking || !doc.layers.length) return
+    if (e.target !== e.currentTarget || picking || cropping || !doc.layers.length) return
     if (e.key === 'Enter' && selectedId) {
       const first = document.querySelector<HTMLElement>(
         ':is(.image-controls, .inspector) :is(button, input, select, summary)',
@@ -489,6 +517,7 @@ export function CarouselStage({
     for (let n: Konva.Node | null = e.target; n; n = n.getParent()) {
       if (n.getClassName() === 'Transformer') return
     }
+    if (cropping) return onCropDone()
     const p = pointerWorld(e)
     if (!p) return onBackgroundPress(null)
     const inside = p.x >= 0 && p.x < worldW && p.y >= 0 && p.y < doc.slideH
@@ -615,6 +644,15 @@ export function CarouselStage({
     ctx.rect(0, 0, worldW, doc.slideH)
   }
 
+  /** Dragging the photo inside its frame: it stops where the frame would show past its edge. */
+  const dragPhoto = (e: Konva.KonvaEventObject<DragEvent>) => {
+    if (!cropping) return
+    const frame = placePhoto(cropping, e.target.x(), e.target.y())
+    const at = photoBox({ ...cropping, frame })
+    e.target.position({ x: at.x, y: at.y })
+    onLayerChange(cropping.id, { frame })
+  }
+
   const setCursor = (e: Konva.KonvaEventObject<MouseEvent>, cursor: string) => {
     const container = e.target.getStage()?.container()
     if (container) container.style.cursor = cursor
@@ -674,7 +712,7 @@ export function CarouselStage({
                 />
 
                 {/* Faded, interactive copies: what you grab, and the Transformer's target. */}
-                <Group listening={!picking && !clean} visible={!clean}>
+                <Group listening={!picking && !cropping && !clean} visible={!clean}>
                   {shown.map((layer) => (
                     <KonvaImage
                       key={`layer-${layer.id}`}
@@ -693,6 +731,8 @@ export function CarouselStage({
                         e.cancelBubble = true
                         onSelect(layer.id)
                       }}
+                      onDblClick={() => onCrop(layer.id)}
+                      onDblTap={() => onCrop(layer.id)}
                       onDragMove={(e) => {
                         if (!layer.snapOff) snapNode(e.target)
                         syncTwin(e.target.getStage(), layer.id, e.target)
@@ -705,6 +745,7 @@ export function CarouselStage({
                         onLayerChange(layer.id, { x: box.x, y: box.y })
                       }}
                       onTransform={(e) => {
+                        if (layer.frame) settleSize(e.target)
                         syncTwin(e.target.getStage(), layer.id, e.target)
                         trackLive(layer, e.target)
                       }}
@@ -843,7 +884,58 @@ export function CarouselStage({
                 ))}
 
                 {pickLayer && picking?.overlay ? (
-                  <KonvaImage image={picking.overlay} {...boxNodeProps(pickLayer)} listening={false} />
+                  <KonvaImage
+                    image={picking.overlay}
+                    {...boxNodeProps(pickLayer)}
+                    crop={
+                      pickPart
+                        ? {
+                            x: pickPart.x * picking.overlay.width,
+                            y: pickPart.y * picking.overlay.height,
+                            width: pickPart.width * picking.overlay.width,
+                            height: pickPart.height * picking.overlay.height,
+                          }
+                        : undefined
+                    }
+                    listening={false}
+                  />
+                ) : null}
+
+                {/* Cropping: the whole photo, faded, to drag under its frame. */}
+                {cropping && cropPhoto ? (
+                  <Group {...boxNodeProps(cropping)}>
+                    <KonvaImage
+                      name="crop-photo"
+                      image={getImage(cropping.imageId)?.image}
+                      {...cropPhoto}
+                      opacity={0.4}
+                      draggable
+                      onMouseEnter={(e) => setCursor(e, 'grab')}
+                      onMouseLeave={(e) => setCursor(e, 'default')}
+                      onMouseDown={(e) => {
+                        e.cancelBubble = true
+                      }}
+                      onTouchStart={(e) => {
+                        e.cancelBubble = true
+                      }}
+                      onDragMove={dragPhoto}
+                    />
+                    <KonvaImage
+                      image={getImage(cropping.imageId)?.image}
+                      width={cropping.width}
+                      height={cropping.height}
+                      sceneFunc={(context) =>
+                        drawLayerContent(context._context, cropping, scale * context.getCanvas().getPixelRatio(), { row })
+                      }
+                      listening={false}
+                    />
+                    {[1 / 3, 2 / 3].map((k) => (
+                      <Group key={k} listening={false} opacity={0.6}>
+                        <Line points={[cropping.width * k, 0, cropping.width * k, cropping.height]} stroke="#ffffff" strokeWidth={1 / scale} />
+                        <Line points={[0, cropping.height * k, cropping.width, cropping.height * k]} stroke="#ffffff" strokeWidth={1 / scale} />
+                      </Group>
+                    ))}
+                  </Group>
                 ) : null}
                 {pickLayer
                   ? picking?.points.map((p, i) => {
@@ -921,7 +1013,7 @@ export function CarouselStage({
           type="button"
           className="zoom-btn"
           aria-pressed={clean}
-          disabled={!!picking}
+          disabled={!!picking || !!cropping}
           title={
             clean
               ? 'Show the slide numbers, edges, guides and handles again, to edit'

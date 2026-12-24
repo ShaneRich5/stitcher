@@ -1424,6 +1424,25 @@ select:focus-visible {
   cursor: default;
 }
 
+.picker-action.is-done {
+  background: #f3f0ea;
+  border-color: #f3f0ea;
+  color: #1d1b18;
+  font-weight: 600;
+}
+
+.picker-action.is-done:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.crop-panel select {
+  min-height: 34px;
+}
+
+.image-controls.crop-panel.is-toolbar .picker-hint {
+  max-width: 300px;
+}
+
 .stage.is-picking canvas {
   cursor: crosshair;
 }
