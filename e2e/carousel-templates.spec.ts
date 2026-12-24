@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { toPage } from './support/carousel'
 
@@ -144,6 +145,31 @@ test('a starter lays out an empty carousel, and keeps filling the slides in anot
       }),
     )
     .toEqual([56, '0,0,255', '0,0,255'])
+})
+
+test('export a template as a file, and import it back', async ({ page }) => {
+  await saveTrio(page)
+  const download = page.waitForEvent('download')
+  await dialog(page).getByRole('button', { name: 'Export Trio' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('stitcher-template-trio.json')
+  const text = readFileSync(await file.path(), 'utf8')
+  expect(text).not.toContain('.png')
+
+  const upload = (name: string, body: string) =>
+    dialog(page).getByLabel('Template file').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(body) })
+  await upload('again.json', text)
+  await expect(page.getByText('You already have everything in that file')).toBeVisible()
+
+  await dialog(page).getByRole('button', { name: 'Delete Trio' }).click()
+  await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+  await upload('trio.json', text)
+  await expect(page.getByText('Added 1 template')).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Use Trio' })).toBeVisible()
+
+  await upload('other.json', '{"hello":1}')
+  await expect(page.getByText('That isn’t a Stitcher template file')).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Use Trio' })).toHaveCount(1)
 })
 
 test('rename and delete a template', async ({ page }) => {

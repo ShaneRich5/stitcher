@@ -1444,6 +1444,23 @@ select:focus-visible {
   color: var(--text-h);
 }
 
+.templates-section-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.templates-dialog .templates-section-head h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.templates-section-head .btn {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
 .template-save {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1815,12 +1832,13 @@ select:focus-visible {
   left: 50%;
   top: 14px;
   transform: translateX(-50%);
-  z-index: 50;
   padding: 10px 16px;
   border-radius: 10px;
   background: var(--text-h);
   color: var(--bg);
   font-size: 14px;
+  /* Over the dialogs, which say things this way too. */
+  z-index: 110;
 }
 
 /* A newer build is live: offer a reload. Over everything, at the bottom, so it can't hide a tool's bar. */

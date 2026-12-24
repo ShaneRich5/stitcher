@@ -34,7 +34,7 @@ import {
 } from '../lib/carousel'
 import { cropImage } from '../lib/crop-image'
 import { isoDate, photoDate } from '../lib/date-stamp'
-import { downloadBlob } from '../lib/download'
+import { downloadBlob, saveFile } from '../lib/download'
 import {
   canShareFiles,
   DEFAULT_JPEG_QUALITY,
@@ -53,6 +53,7 @@ import { IMAGE_ACCEPT, listFiles, loadImageFiles } from '../lib/load-image'
 import { flushSave, loadProject, scheduleSave } from '../lib/persist-project'
 import { cutoutFromMask, removeBackground, type Cutout } from '../lib/remove-background'
 import { emptySlots, fillSlots } from '../lib/slots'
+import { newTemplates, readTemplateFile, TEMPLATE_FILE_MAX_BYTES, TemplateFileError, templateFileName, writeTemplateFile } from '../lib/template-files'
 import { applyTemplate, canMakeTemplate, cleanName, makeTemplate, type Template } from '../lib/templates'
 import { useEditorHistory } from '../lib/use-editor-history'
 import { useMediaQuery } from '../lib/use-media-query'
@@ -508,6 +509,30 @@ export function StitcherEditor() {
   const renameTemplate = (id: string, name: string) => {
     const next = cleanName(name)
     if (next) updateTemplates((list) => list.map((t) => (t.id === id ? { ...t, name: next } : t)))
+  }
+
+  const exportTemplates = (list: Template[]) => {
+    const blob = new Blob([writeTemplateFile(list)], { type: 'application/json' })
+    void saveFile(blob, templateFileName(list), { share: isPhone })
+  }
+
+  const importTemplates = async (file: File) => {
+    try {
+      if (file.size > TEMPLATE_FILE_MAX_BYTES) throw new TemplateFileError('That isn’t a Stitcher template file')
+      const { templates: found, skipped } = readTemplateFile(await file.text())
+      let added = 0
+      const saved = updateTemplates((list) => {
+        const fresh = newTemplates(list, found)
+        added = fresh.length
+        return [...fresh, ...list]
+      })
+      if (!saved) return say('This browser wouldn’t store the templates')
+      const done = added ? `Added ${added} ${added === 1 ? 'template' : 'templates'}` : 'You already have everything in that file'
+      say(skipped ? `${done}. ${skipped} couldn’t be read` : done)
+    } catch (e) {
+      if (!(e instanceof TemplateFileError)) console.error(e)
+      say(e instanceof TemplateFileError ? e.message : 'Could not open that file')
+    }
   }
 
   /** Lay the carousel out as a template, with the photos that are in it now. One undo step. */
@@ -1109,6 +1134,8 @@ export function StitcherEditor() {
           onApply={layOutAs}
           onRename={renameTemplate}
           onDelete={(id) => updateTemplates((list) => list.filter((t) => t.id !== id))}
+          onExport={exportTemplates}
+          onImport={(f) => void importTemplates(f)}
           onClose={() => setTemplatesOpen(false)}
         />
       ) : null}

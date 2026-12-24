@@ -39,7 +39,8 @@ The landing page at `/` links to each tool.
   positions, effects and background, with an empty slot in place of each photo; the photos
   themselves aren't saved in it. Using one moves the photos you already have into its slots, and
   **Add images** fills the rest in order, or double-click a slot to choose its photo. Empty slots
-  are left out of the export. Templates stay in this browser. Eight **starters** are built in: White
+  are left out of the export. Templates stay in this browser; **Export** and **Import** them as a file
+  to back them up, share one or move them to another device. Eight **starters** are built in: White
   border, Wide opener, Scrapbook, Mosaic, Film strip, Gallery wall, Backdrop and Photo essay.
 - **Cut out** a photo's subject on your device: remove the background, cut it out to a new layer
   over the untouched photo, or **Portrait** to blur the photo behind a sharp subject. Cutouts are
