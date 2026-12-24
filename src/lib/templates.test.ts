@@ -107,9 +107,8 @@ describe('applyTemplate', () => {
   it('still changes format like any other carousel', () => {
     const { doc: d } = applyTemplate(doc, template)
     const square = relayout(d, { ...d, slideH: 1080 })
-    const l = square.layers[0]!
-    expect(l.width / l.height).toBeCloseTo(0.8)
-    expect(l.y + l.height).toBeLessThanOrEqual(1080)
+    // The slot takes the slide's new shape; the photo in it is only cropped differently.
+    expect(box(square.layers[0]!)).toEqual({ x: 0, y: 0, width: 400, height: 400 })
   })
 })
 

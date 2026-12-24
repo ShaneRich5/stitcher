@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 import { totalWidth } from '../lib/carousel'
 import { FORMAT_PRESETS } from '../lib/platform-presets'
 import { drawRow } from '../lib/render-slide'
+import { starterTemplates } from '../lib/starter-templates'
 import { TEMPLATE_NAME_MAX, type Template } from '../lib/templates'
 import type { CarouselDoc } from '../types'
 import { Icon } from './icons'
@@ -33,18 +34,19 @@ function TemplatePreview({ doc }: { doc: CarouselDoc }) {
   return <canvas ref={ref} className="template-preview" aria-hidden="true" />
 }
 
+/** A template to use. Starters have no rename or delete. */
 function TemplateCard({
   template,
   onApply,
   onRename,
   onDelete,
-}: { template: Template } & Pick<Props, 'onApply' | 'onRename' | 'onDelete'>) {
+}: { template: Template } & Pick<Props, 'onApply'> & Partial<Pick<Props, 'onRename' | 'onDelete'>>) {
   const [mode, setMode] = useState<'idle' | 'rename' | 'delete'>('idle')
   const { doc, name, id } = template
   const format = FORMAT_PRESETS.find((p) => p.width === doc.slideW && p.height === doc.slideH)?.label
   const rename = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    onRename(id, String(new FormData(e.currentTarget).get('name') ?? ''))
+    onRename?.(id, String(new FormData(e.currentTarget).get('name') ?? ''))
     setMode('idle')
   }
   return (
@@ -65,7 +67,7 @@ function TemplateCard({
           <button type="button" className="btn btn-outline" autoFocus onClick={() => setMode('idle')}>
             Keep
           </button>
-          <button type="button" className="btn btn-danger" onClick={() => onDelete(id)}>
+          <button type="button" className="btn btn-danger" onClick={() => onDelete?.(id)}>
             Delete
           </button>
         </div>
@@ -78,19 +80,23 @@ function TemplateCard({
               {format ? ` · ${format}` : ''}
             </span>
           </span>
-          <button type="button" className="icon-btn" aria-label={`Rename ${name}`} title="Rename" onClick={() => setMode('rename')}>
-            <Icon name="text" size={16} />
-          </button>
-          <button type="button" className="icon-btn" aria-label={`Delete ${name}`} title="Delete" onClick={() => setMode('delete')}>
-            <Icon name="trash" size={16} />
-          </button>
+          {onRename ? (
+            <button type="button" className="icon-btn" aria-label={`Rename ${name}`} title="Rename" onClick={() => setMode('rename')}>
+              <Icon name="text" size={16} />
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button type="button" className="icon-btn" aria-label={`Delete ${name}`} title="Delete" onClick={() => setMode('delete')}>
+              <Icon name="trash" size={16} />
+            </button>
+          ) : null}
         </div>
       )}
     </li>
   )
 }
 
-/** Saved layouts to start from, and saving the current one. */
+/** Layouts to start from, saved ones first, and saving the current one. */
 export function TemplatesDialog({ templates, canSave, onSave, onApply, onRename, onDelete, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -161,6 +167,15 @@ export function TemplatesDialog({ templates, canSave, onSave, onApply, onRename,
           ) : (
             <p className="template-none">Nothing saved yet. Lay out a carousel you like, then save it here to use again.</p>
           )}
+        </section>
+
+        <section aria-labelledby="starter-templates">
+          <h3 id="starter-templates">Starters</h3>
+          <ul className="template-grid">
+            {starterTemplates().map((t) => (
+              <TemplateCard key={t.id} template={t} onApply={onApply} />
+            ))}
+          </ul>
         </section>
       </div>
     </div>

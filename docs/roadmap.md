@@ -39,7 +39,7 @@ below link to their issue once one exists.
 | Text layers + fonts | ✅ | ❌ |
 | Stickers / shapes | ✅ | ❌ |
 | Background color / gradient | ✅ (gradients are Premium) | Solid color or transparent; no gradients |
-| Collage grid templates | ✅ (mostly Premium) | ❌ |
+| Collage grid templates | ✅ (mostly Premium) | ✅ (eight starters, plus your own saved layouts) |
 | Borders, spacing, corner radius | ✅ | ❌ |
 | Filters / adjustments | ✅ | Blur, brightness, contrast, saturation, warmth |
 | Film looks (grain, vignette, one look for the whole post) | ❌ | ✅ (8 presets, light leaks across seams, date stamp) |
@@ -155,8 +155,8 @@ Open:
      ([#27](https://github.com/ShaneRich5/stitcher/issues/27)).
 - **Drop shadows** and outlines: done for images
   ([#16](https://github.com/ShaneRich5/stitcher/issues/16)); text still to do.
-- **Templates**: a small built-in set stored as JSON, free and remixable. Keep them varied to avoid
-  SCRL's "every post looks the same" problem.
+- ~~**Templates**~~: done. Save your own layouts, or start from a small, varied built-in set, which
+  avoids SCRL's "every post looks the same" problem.
 
 ## Phase 3: motion and persistence
 

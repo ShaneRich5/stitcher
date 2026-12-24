@@ -441,7 +441,8 @@ function scaleEffects(l: Layer, s: number): Layer {
 /**
  * Carry layers from `prev` into `next` after the slide count or size changes. Fill/fit layers
  * keep their zoom and offset relative to the row; free layers scale with the slide size, and
- * any that end up entirely past the last slide are dropped.
+ * any that end up entirely past the last slide are dropped. A free layer keeps its shape, except
+ * that an unturned crop takes the slide's change of shape, so photos laid edge to edge stay so.
  */
 export function relayout(prev: CarouselDoc, next: CarouselDoc): CarouselDoc {
   const sx = next.slideW / prev.slideW
@@ -467,9 +468,10 @@ export function relayout(prev: CarouselDoc, next: CarouselDoc): CarouselDoc {
     let moved = l
     if (sizeChanged) {
       const s = Math.min(sx, sy)
+      const reshape = l.frame && Math.abs(normalizeDegrees(l.rotation)) < 0.01
       const o = center(l)
-      const w = l.width * s
-      const h = l.height * s
+      const w = l.width * (reshape ? sx : s)
+      const h = l.height * (reshape ? sy : s)
       moved = { ...l, width: w, height: h, x: o.cx * sx - w / 2, y: o.cy * sy - h / 2 }
     }
     return moved.x >= width ? [] : [moved]

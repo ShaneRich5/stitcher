@@ -470,6 +470,15 @@ describe('cropping', () => {
     expect(center(l).cy).toBeCloseTo(400)
   })
 
+  it('follows the slides to a new format, so edge to edge stays edge to edge', () => {
+    const full = frameSlide(doc, cropped(), 1)
+    const story = relayout(withLayers(doc, full), { ...withLayers(doc, full), slideH: 1920 })
+    expect(story.layers[0]).toMatchObject({ x: 1080, y: 0, width: 1080, height: 1920 })
+    // A tilted one keeps its shape instead: there's no edge for it to follow.
+    const tilted = withLayers(doc, cropped({ rotation: 5 }))
+    expect(relayout(tilted, { ...tilted, slideH: 1920 }).layers[0]).toMatchObject({ width: 400, height: 400 })
+  })
+
   it('leaves faces the crop hides out of the slide-edge check', () => {
     // The seam at 1080 runs through the frame's middle, and through the face there.
     const l = cropped({ x: 880, id: 'l' })
