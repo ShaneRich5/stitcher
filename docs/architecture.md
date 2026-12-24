@@ -75,6 +75,7 @@ src/
     detect-faces.ts           Face boxes per image with MediaPipe's BlazeFace, loaded on first use
     slots.ts                  A template's empty slots: reading order, and filling them with photos
     templates.ts              Carousel templates: made from a doc, applied to one, and parsed from storage
+    starter-templates.ts      The eight built-in layouts, as data read through parseTemplate
     use-templates.ts          The saved templates, in localStorage
     face-edges.ts             Faces a slide edge splits, and the Nudge that clears them (DOM-free)
     layer-effects.ts          Outline, shadow, blur, look and date stamp, drawn the same on the stage and in export
@@ -148,7 +149,8 @@ PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale }
 - `fit` is `fill` (cover the row), `fit` (contain in the row) or `free` (placed by hand).
   Fill and fit layers rescale with the row when the format changes or a slide is removed from the
   middle, through `relayout`. Free layers scale with the slide size and are dropped if left past
-  the last slide.
+  the last slide. They keep their shape, except that an unturned crop takes on the slide's change of
+  shape: its photo is only cropped differently, and an edge-to-edge layout has no gaps.
 - Adding or removing slides at the end (`setSlideCount`) moves nothing, so the slides that stay
   look the same. A fill layer that no longer covers every slide, or a fit layer that no longer
   fits, becomes free; picking its mode again spreads it over the new row.

@@ -988,7 +988,7 @@ export function StitcherEditor() {
             onCount={onCount}
             onFormat={onFormat}
             onFiles={(f) => void addFiles(f)}
-            onTemplates={templates.length ? () => setTemplatesOpen(true) : undefined}
+            onTemplates={() => setTemplatesOpen(true)}
           />
         ) : studio && isPhone ? (
           <div className="studio is-phone">

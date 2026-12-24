@@ -12,8 +12,8 @@ type Props = {
   onCount: (count: number) => void
   onFormat: (width: number, height: number) => void
   onFiles: (files: File[]) => void
-  /** Start from a template instead. Left out while there are none. */
-  onTemplates?: () => void
+  /** Start from a template instead. */
+  onTemplates: () => void
 }
 
 const GAP = 12
@@ -91,12 +91,10 @@ export function CarouselWelcome({ doc, onCount, onFormat, onFiles, onTemplates }
         />
       </label>
       <p className="welcome-hint">or drop one anywhere on the page, or paste it</p>
-      {onTemplates ? (
-        <button type="button" className="btn btn-outline welcome-templates" onClick={onTemplates}>
-          <Icon name="templates" />
-          Start from a template
-        </button>
-      ) : null}
+      <button type="button" className="btn btn-outline welcome-templates" onClick={onTemplates}>
+        <Icon name="templates" />
+        Start from a template
+      </button>
 
       <div ref={previewRef} className="welcome-slides" aria-hidden="true" style={{ height }}>
         {width > 0

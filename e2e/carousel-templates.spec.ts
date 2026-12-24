@@ -49,7 +49,7 @@ async function saveTrio(page: Page) {
   await page.getByRole('button', { name: 'Templates' }).click()
   await dialog(page).getByLabel('Save this layout').fill('Trio')
   await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(dialog(page).getByText('3 slides · 3 photos · 4:5')).toBeVisible()
+  await expect(dialog(page).getByRole('region', { name: 'My templates' }).getByText('3 slides · 3 photos · 4:5')).toBeVisible()
 }
 
 test('save a layout, start over from it, and fill its slots in order', async ({ page }) => {
@@ -114,6 +114,36 @@ test('empty slots survive a reload', async ({ page }) => {
   await page.reload()
   await expect.poll(() => colorAt(page, 540, 300)).toBe('red')
   expect(await colorAt(page, 1.5 * 1080, 300)).toBe('slot')
+})
+
+test('a starter lays out an empty carousel, and keeps filling the slides in another format', async ({ page }) => {
+  await page.goto('carousel')
+  await page.getByRole('button', { name: 'Start from a template' }).click()
+  await dialog(page).getByRole('button', { name: 'Use Wide opener' }).click()
+  await addInput(page).setInputFiles([
+    await photo(page, 'blue.png', '#0000ff'),
+    await photo(page, 'red.png', '#ff0000'),
+    await photo(page, 'green.png', '#00ff00'),
+  ])
+  await expect.poll(() => colorAt(page, 100, 40)).toBe('blue')
+  expect(await colorAt(page, 2100, 1310)).toBe('blue')
+  expect(await colorAt(page, 2.5 * 1080, 300)).toBe('red')
+  expect(await colorAt(page, 2.5 * 1080, 1000)).toBe('green')
+
+  await page.getByRole('group', { name: 'Slide format' }).getByRole('button', { name: '9:16' }).click()
+  await expect
+    .poll(async () =>
+      page.locator('.slide-strip-item img').first().evaluate((img: HTMLImageElement) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(img, 0, 0)
+        const h = canvas.height
+        return [Math.round((canvas.width / h) * 100), ...[3, h - 4].map((y) => [...ctx.getImageData(5, y, 1, 1).data].slice(0, 3).join())]
+      }),
+    )
+    .toEqual([56, '0,0,255', '0,0,255'])
 })
 
 test('rename and delete a template', async ({ page }) => {
