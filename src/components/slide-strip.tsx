@@ -1,4 +1,4 @@
-import { isLowRes, layerSlides, layerUpscale, MAX_SLIDES } from '../lib/carousel'
+import { isEmptySlot, isLowRes, layerSlides, layerUpscale, MAX_SLIDES } from '../lib/carousel'
 import type { CarouselDoc } from '../types'
 import { Icon } from './icons'
 
@@ -30,7 +30,7 @@ export function SlideStrip({ doc, thumbs, activeSlide, onSelect, onAdd, onRemove
     <nav className="slide-strip" aria-label="Slides">
       <div className="slide-strip-head">
         <strong>Your slides</strong>
-        <span>Exactly what gets posted</span>
+        <span>{doc.layers.some(isEmptySlot) ? 'Empty slots are left out when you export' : 'Exactly what gets posted'}</span>
       </div>
       <ol className="slide-strip-list">
         {Array.from({ length: doc.count }, (_, i) => (

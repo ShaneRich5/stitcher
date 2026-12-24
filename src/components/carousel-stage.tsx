@@ -16,6 +16,7 @@ import {
 import Konva from 'konva'
 import {
   imageToWorld,
+  isEmptySlot,
   normalizeDegrees,
   photoBox,
   placePhoto,
@@ -29,7 +30,7 @@ import {
 import type { SubjectPoint } from '../lib/choose-subject'
 import { facesOnEdges, type FaceMap } from '../lib/face-edges'
 import { getImage } from '../lib/image-registry'
-import { drawLayerContent } from '../lib/layer-effects'
+import { drawEmptySlot, drawLayerContent } from '../lib/layer-effects'
 import { drawLightLeaks } from '../lib/light-leaks'
 import { anchorEdges, collectSnapTargets, snapBox, snapResize, type SnapGuides } from '../lib/snap-guides'
 import type { CarouselDoc, Layer } from '../types'
@@ -149,10 +150,10 @@ function syncTwin(stage: Konva.Stage | null, layerId: string, node: Konva.Node) 
 /**
  * Konva props for a layer, rotating and flipping around its center. It draws through the same
  * `drawLayerContent` as the export, so outlines, shadows and blur match; hit testing stays the
- * image's box. The faded copy leaves out the shadow, which would otherwise darken twice under
+ * image's box. An empty slot draws as a placeholder, unless `slots` is off. The faded copy leaves out the shadow, which would otherwise darken twice under
  * the full-opacity copy.
  */
-function layerNodeProps(l: Layer, scale: number, shadow: boolean, row: { width: number; height: number }) {
+function layerNodeProps(l: Layer, scale: number, shadow: boolean, row: { width: number; height: number }, slots = true) {
   return {
     image: getImage(l.imageId)?.image,
     x: l.x + l.width / 2,
@@ -168,7 +169,9 @@ function layerNodeProps(l: Layer, scale: number, shadow: boolean, row: { width: 
       const width = shape.width()
       const height = shape.height()
       const live = { ...l, width, height, x: shape.x() - width / 2, y: shape.y() - height / 2, rotation: shape.rotation() }
-      drawLayerContent(context._context, live, scale * context.getCanvas().getPixelRatio(), { shadow, row })
+      const pxPerWorld = scale * context.getCanvas().getPixelRatio()
+      if (!isEmptySlot(l)) drawLayerContent(context._context, live, pxPerWorld, { shadow, row })
+      else if (slots) drawEmptySlot(context._context, shadow ? live : { ...live, shadow: undefined }, pxPerWorld)
     },
   }
 }
@@ -215,7 +218,7 @@ type Props = {
   onPick: (point: SubjectPoint) => void
   /** The layer being cropped: dragging moves its photo inside its frame, and the handles reshape the frame. */
   croppingId: string | null
-  /** Double-clicked a photo, to crop it. */
+  /** Double-clicked a photo, to crop it, or an empty slot, to fill it. */
   onCrop: (layerId: string) => void
   /** Pressed outside the photo being cropped. */
   onCropDone: () => void
@@ -764,7 +767,7 @@ export function CarouselStage({
                     <KonvaImage
                       key={`in-${layer.id}`}
                       id={`in-${layer.id}`}
-                      {...layerNodeProps(layer, scale, true, row)}
+                      {...layerNodeProps(layer, scale, true, row, !clean)}
                       listening={false}
                     />
                   ))}

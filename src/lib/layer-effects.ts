@@ -1,6 +1,7 @@
 import { drawDateStamp } from './date-stamp'
 import { photoBox, visiblePart, type Box } from './carousel'
 import { getImage } from './image-registry'
+import { OUTLINE_MAX } from './layer-options'
 import { gradePixels, grainSeed, isNeutralLook, lookKey, NEUTRAL_LOOK, withFilm } from './film-looks'
 import type { FilmLookId, Layer, LayerLook, LayerShadow } from '../types'
 
@@ -10,8 +11,6 @@ import type { FilmLookId, Layer, LayerLook, LayerShadow } from '../types'
  * the blur and the graded look are built once into canvases and cached, so redraws stay cheap.
  */
 
-/** The widest outline, in world pixels. Outline canvases are padded by this much on every side. */
-export const OUTLINE_MAX = 40
 /** Pixels in an outline's distance field. Bigger layers get a coarser field, stretched to fit. */
 const OUTLINE_MAX_AREA = 2_000_000
 /** Blurs run on a copy small enough that the radius there is about this many pixels... */
@@ -359,6 +358,61 @@ export function lookSwatch(layer: Layer, film: FilmLookId | null): string | unde
     return canvas.toDataURL('image/png')
   }
   return cached(swatchCache, `${layer.imageId}|${film}`, make, 40)
+}
+
+// ---------- empty slots ----------
+
+/** Slots take these in turn, so ones that overlap read apart. */
+const SLOT_FILLS = ['#ddd8cd', '#cdd3d1', '#d9cdc6', '#d0cfdb']
+const SLOT_INK = '#7d766a'
+
+/**
+ * Draw a slot with no photo in it, in its own unrotated box: a plain tile with its outline and
+ * shadow, and, unless `label` is off, a plus and the slot's name. Only the editor and the template
+ * previews draw these; the slides that get posted leave them out.
+ */
+export function drawEmptySlot(
+  ctx: CanvasRenderingContext2D,
+  layer: Layer,
+  pxPerWorld: number,
+  { label = true }: { label?: boolean } = {},
+) {
+  const { width, height, outline, shadow } = layer
+  const turn = Number(/\d+$/.exec(layer.name)?.[0] ?? 1) - 1
+  ctx.save()
+  if (shadow && shadow.opacity > 0) applyShadow(ctx, shadow, pxPerWorld)
+  if (outline) {
+    ctx.fillStyle = outline.color
+    ctx.fillRect(-outline.width, -outline.width, width + 2 * outline.width, height + 2 * outline.width)
+    ctx.shadowColor = 'transparent'
+  }
+  ctx.fillStyle = SLOT_FILLS[turn % SLOT_FILLS.length]!
+  ctx.fillRect(0, 0, width, height)
+  ctx.shadowColor = 'transparent'
+  // A hairline, so slots that touch still read as two.
+  ctx.strokeStyle = 'rgba(29, 27, 24, 0.22)'
+  ctx.lineWidth = 1 / pxPerWorld
+  ctx.strokeRect(0, 0, width, height)
+  if (label) {
+    const size = Math.min(width, height)
+    const arm = size * 0.07
+    const y = height / 2 - size * 0.06
+    ctx.strokeStyle = SLOT_INK
+    ctx.lineWidth = size * 0.014
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(width / 2 - arm, y)
+    ctx.lineTo(width / 2 + arm, y)
+    ctx.moveTo(width / 2, y - arm)
+    ctx.lineTo(width / 2, y + arm)
+    ctx.stroke()
+    ctx.fillStyle = SLOT_INK
+    ctx.font = `600 ${size * 0.075}px system-ui, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.fillText(layer.name, width / 2, y + arm + size * 0.045)
+  }
+  ctx.restore()
 }
 
 // ---------- drawing ----------

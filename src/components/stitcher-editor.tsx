@@ -9,6 +9,7 @@ import {
   frameLayer,
   frameSlide,
   insertLayerAbove,
+  isEmptySlot,
   isWholeImage,
   layerZoom,
   makeLayer,
@@ -29,6 +30,7 @@ import {
   wholeFrame,
   zoomLayer,
   zoomPhoto,
+  type LoadedImage,
 } from '../lib/carousel'
 import { cropImage } from '../lib/crop-image'
 import { isoDate, photoDate } from '../lib/date-stamp'
@@ -47,13 +49,16 @@ import { facesOnEdges, nudgeOffEdges, type FaceMap } from '../lib/face-edges'
 import { handOffFrames } from '../lib/handoff'
 import { getImage, registerBlob } from '../lib/image-registry'
 import { DEFAULT_LIGHT_LEAKS, newLeakSeed } from '../lib/light-leaks'
-import { listFiles, loadImageFiles } from '../lib/load-image'
+import { IMAGE_ACCEPT, listFiles, loadImageFiles } from '../lib/load-image'
 import { flushSave, loadProject, scheduleSave } from '../lib/persist-project'
 import { cutoutFromMask, removeBackground, type Cutout } from '../lib/remove-background'
+import { emptySlots, fillSlots } from '../lib/slots'
+import { applyTemplate, canMakeTemplate, cleanName, makeTemplate, type Template } from '../lib/templates'
 import { useEditorHistory } from '../lib/use-editor-history'
 import { useMediaQuery } from '../lib/use-media-query'
 import { renderSlide } from '../lib/render-slide'
 import { useSlideThumbnails } from '../lib/use-slide-thumbnails'
+import { updateTemplates, useTemplates } from '../lib/use-templates'
 import type { CarouselDoc, FitMode, GifFrame, Layer, LightLeaks } from '../types'
 import { AppNav } from './app-nav'
 import { CarouselControls, StyleFields } from './carousel-controls'
@@ -68,6 +73,7 @@ import { LayerControls } from './studio-inspector'
 import { LayerChips, LayersPanel, PostPanel } from './studio-layers'
 import { StudioRail, type StudioTool } from './studio-rail'
 import { SwipePreview } from './swipe-preview'
+import { TemplatesDialog } from './templates-dialog'
 
 const NUDGE = 4
 /** How much Portrait blurs the photo behind its subject, in world pixels. */
@@ -131,6 +137,11 @@ export function StitcherEditor() {
   const [jpegQuality, setJpegQuality] = useState(DEFAULT_JPEG_QUALITY)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [startOverOpen, setStartOverOpen] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const templates = useTemplates()
+  /** The slot a double-click is choosing photos for. */
+  const slotTarget = useRef<string | null>(null)
+  const slotInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   /** Progress text while a background is being removed; null when idle. */
   const [cutoutStatus, setCutoutStatus] = useState<string | null>(null)
@@ -155,6 +166,8 @@ export function StitcherEditor() {
   const selected = doc.layers.find((l) => l.id === selectedId) ?? null
   const thumbs = useSlideThumbnails(doc, 96)
   const hasImages = doc.layers.length > 0
+  /** False while there are only empty slots, which leave nothing to export. */
+  const hasPhotos = doc.layers.some((l) => !isEmptySlot(l))
   // Until the autosave is restored it isn't known whether there's work, so neither view shows.
   const welcome = hydrated && !hasImages
   const studio = mode === 'studio'
@@ -167,7 +180,7 @@ export function StitcherEditor() {
   const selectedFacesOnEdge = selected
     ? facesOnEdges(doc, faces).filter((m) => m.layerId === selected.id).length
     : 0
-  const imageKey = [...new Set(doc.layers.map((l) => l.imageId))].join('|')
+  const imageKey = [...new Set(doc.layers.map((l) => l.imageId).filter(Boolean))].join('|')
   const checkFaces = hydrated && doc.count > 1
 
   // Restore the last autosaved project once, then let the autosave effect below take over. The
@@ -269,9 +282,23 @@ export function StitcherEditor() {
     setDockTab('image')
   }
 
+  /** Put photos into the empty slots, `first` one first, and any left over on the slides from this one on. */
+  const fillWith = (images: LoadedImage[], first?: string) => {
+    let left = 0
+    patchDoc((d) => {
+      const { doc: filled, rest } = fillSlots(d, images, first)
+      left = emptySlots(filled).length
+      const extra = rest.map((img, i) => makeLayer(d, img, 'free', Math.min(d.count - 1, activeSlide + i)))
+      return { ...filled, layers: [...filled.layers, ...extra] }
+    })
+    setSelectedId(null)
+    if (left) say(`${left} ${left === 1 ? 'slot' : 'slots'} left to fill`)
+  }
+
   const addFiles = async (files: File[]) => {
     const images = await loadAll(files)
     if (!images.length) return
+    if (emptySlots(doc).length) return fillWith(images)
     if (!hasImages && images.length === 1) {
       const layer = makeLayer(doc, images[0]!, 'fill')
       patchDoc((d) => ({ ...d, layers: [layer] }))
@@ -460,11 +487,42 @@ export function StitcherEditor() {
   const startCrop = (id: string) => {
     const layer = doc.layers.find((l) => l.id === id)
     if (!layer || cutoutStatus) return
+    if (isEmptySlot(layer)) {
+      slotTarget.current = id
+      slotInput.current?.click()
+      return
+    }
     cancelPicking()
     patchLayer(id, (_, l) => frameLayer(l), `crop-${id}`)
     setCrop({ layerId: id, before: layer.frame ? null : layer })
     setSelectedId(id)
     setDockTab('image')
+  }
+
+  const saveTemplate = (name: string) => {
+    const template = makeTemplate(doc, name)
+    const saved = updateTemplates((list) => [template, ...list])
+    say(saved ? `Saved ${template.name}` : 'This browser wouldn’t store the template')
+  }
+
+  const renameTemplate = (id: string, name: string) => {
+    const next = cleanName(name)
+    if (next) updateTemplates((list) => list.map((t) => (t.id === id ? { ...t, name: next } : t)))
+  }
+
+  /** Lay the carousel out as a template, with the photos that are in it now. One undo step. */
+  const layOutAs = (template: Template) => {
+    const { doc: next, left } = applyTemplate(doc, template)
+    patchDoc(() => next)
+    setTemplatesOpen(false)
+    setSelectedId(null)
+    setPicking(null)
+    setCrop(null)
+    setActiveSlide(0)
+    setDockTab('carousel')
+    const empty = emptySlots(next).length
+    if (left) say(`${left === 1 ? 'One photo' : `${left} photos`} didn’t fit this template. Undo brings ${left === 1 ? 'it' : 'them'} back`)
+    else if (empty) say(`Add ${empty === 1 ? 'a photo' : `up to ${empty} photos`} and they fill the slots in order`)
   }
 
   /** Finish cropping. A first crop that leaves nothing out is taken off, so the photo is as it was. */
@@ -518,8 +576,10 @@ export function StitcherEditor() {
   }
 
   const exportSlides = async (mode: 'download' | 'share') => {
-    if (!hasImages || busy) return
+    if (!hasPhotos || busy) return
     setBusy(true)
+    const empty = emptySlots(doc).length
+    if (empty) say(`${empty} empty ${empty === 1 ? 'slot was' : 'slots were'} left out`)
     try {
       const files = await renderSlideFiles(doc, exportFormat, jpegQuality)
       if (mode === 'share') {
@@ -540,7 +600,7 @@ export function StitcherEditor() {
 
   /** Open the slides in the GIF tool as frames, at full size, for an animated version. */
   const makeAnimation = async () => {
-    if (!hasImages || busy) return
+    if (!hasPhotos || busy) return
     setBusy(true)
     try {
       const pad = Math.max(2, String(doc.count).length)
@@ -568,7 +628,7 @@ export function StitcherEditor() {
   }
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (isTypingTarget(e.target) || previewOpen || startOverOpen) return
+    if (isTypingTarget(e.target) || previewOpen || startOverOpen || templatesOpen) return
     const mod = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()
     if (activePick) {
@@ -671,7 +731,7 @@ export function StitcherEditor() {
       patchDoc((d) => ({ ...d, lightLeaks: { ...(d.lightLeaks ?? DEFAULT_LIGHT_LEAKS), seed: newLeakSeed() } })),
     onExportFormat: setExportFormat,
     onJpegQuality: setJpegQuality,
-    onMakeAnimation: hasImages ? () => void makeAnimation() : undefined,
+    onMakeAnimation: hasPhotos ? () => void makeAnimation() : undefined,
   }
 
   const carouselControls = (
@@ -681,6 +741,7 @@ export function StitcherEditor() {
       onFormat={onFormat}
       onSplitFile={(f) => void splitFile(f)}
       onAddFiles={(f) => void addFiles(f)}
+      onTemplates={() => setTemplatesOpen(true)}
       onStartOver={hasImages ? () => setStartOverOpen(true) : undefined}
     />
   )
@@ -782,7 +843,15 @@ export function StitcherEditor() {
             </span>
           </span>
         </div>
-        {isPhone ? <PostPanel doc={doc} onCount={onCount} onFormat={onFormat} /> : null}
+        {isPhone ? (
+          <>
+            <PostPanel doc={doc} onCount={onCount} onFormat={onFormat} />
+            <button type="button" className="btn btn-outline inspector-templates" onClick={() => setTemplatesOpen(true)}>
+              <Icon name="templates" size={16} />
+              Templates
+            </button>
+          </>
+        ) : null}
         <div className="inspector-fields inspector-style">
           <StyleFields {...styleProps} />
         </div>
@@ -835,7 +904,7 @@ export function StitcherEditor() {
         type="button"
         className="btn btn-outline nav-preview"
         aria-label="Preview"
-        disabled={!hasImages}
+        disabled={!hasPhotos}
         onClick={() => setPreviewOpen(true)}
       >
         <Icon name="eye" />
@@ -849,7 +918,7 @@ export function StitcherEditor() {
         <button
           type="button"
           className="btn btn-primary"
-          disabled={!hasImages || busy}
+          disabled={!hasPhotos || busy}
           onClick={() => void exportSlides('share')}
         >
           <Icon name="share" />
@@ -859,7 +928,7 @@ export function StitcherEditor() {
         <button
           type="button"
           className="btn btn-primary"
-          disabled={!hasImages || busy}
+          disabled={!hasPhotos || busy}
           onClick={() => void exportSlides('download')}
         >
           <Icon name="download" />
@@ -919,6 +988,7 @@ export function StitcherEditor() {
             onCount={onCount}
             onFormat={onFormat}
             onFiles={(f) => void addFiles(f)}
+            onTemplates={templates.length ? () => setTemplatesOpen(true) : undefined}
           />
         ) : studio && isPhone ? (
           <div className="studio is-phone">
@@ -928,7 +998,12 @@ export function StitcherEditor() {
           </div>
         ) : studio ? (
           <div className="studio">
-            <StudioRail tool={tool} onTool={setTool} onAddFiles={(f) => void addFiles(f)} />
+            <StudioRail
+              tool={tool}
+              onTool={setTool}
+              onAddFiles={(f) => void addFiles(f)}
+              onTemplates={() => setTemplatesOpen(true)}
+            />
             <aside className="studio-side" aria-label="Layers and post">
               <LayersPanel
                 doc={doc}
@@ -1000,6 +1075,21 @@ export function StitcherEditor() {
           </>
         )}
 
+        <input
+          ref={slotInput}
+          type="file"
+          accept={IMAGE_ACCEPT}
+          multiple
+          className="visually-hidden"
+          tabIndex={-1}
+          aria-label="Photos for this slot"
+          onChange={(e) => {
+            const files = listFiles(e.target.files)
+            const first = slotTarget.current ?? undefined
+            if (files.length) void loadAll(files).then((images) => images.length && fillWith(images, first))
+            e.target.value = ''
+          }}
+        />
         {dragging ? <div className="drop-overlay">Drop to add</div> : null}
         {cutoutStatus || notice ? (
           <div className="toast" role="status">
@@ -1010,6 +1100,17 @@ export function StitcherEditor() {
 
       {previewOpen ? (
         <SwipePreview doc={doc} startIndex={activeSlide} onClose={() => setPreviewOpen(false)} />
+      ) : null}
+      {templatesOpen ? (
+        <TemplatesDialog
+          templates={templates}
+          canSave={canMakeTemplate(doc)}
+          onSave={saveTemplate}
+          onApply={layOutAs}
+          onRename={renameTemplate}
+          onDelete={(id) => updateTemplates((list) => list.filter((t) => t.id !== id))}
+          onClose={() => setTemplatesOpen(false)}
+        />
       ) : null}
       {startOverOpen ? <StartOverDialog onConfirm={startOver} onCancel={() => setStartOverOpen(false)} /> : null}
     </>

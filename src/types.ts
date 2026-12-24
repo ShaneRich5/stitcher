@@ -8,7 +8,10 @@ export type FitMode = 'fill' | 'fit' | 'free'
 export type Layer = {
   id: string
   name: string
-  /** Looks up the decoded image in `lib/image-registry`. Plain data, so the doc is JSON-safe. */
+  /**
+   * Looks up the decoded image in `lib/image-registry`. Plain data, so the doc is JSON-safe. Empty
+   * for a template's slot that's still waiting for a photo.
+   */
   imageId: string
   naturalWidth: number
   naturalHeight: number

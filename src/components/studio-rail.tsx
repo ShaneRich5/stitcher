@@ -14,6 +14,8 @@ type Props = {
   onAddFiles: (files: File[]) => void
   /** What the add button says it adds. */
   addLabel?: string
+  /** Opens the templates. Left out for tools without any. */
+  onTemplates?: () => void
   /** Planned tools, shown so people can see what's coming. */
   soon?: SoonTool[]
 }
@@ -21,11 +23,10 @@ type Props = {
 const SOON: SoonTool[] = [
   { icon: 'text', label: 'Text' },
   { icon: 'shapes', label: 'Shapes and stickers' },
-  { icon: 'templates', label: 'Templates' },
 ]
 
 /** Studio's tool column on the left. */
-export function StudioRail({ tool, onTool, onAddFiles, addLabel = 'Add images', soon = SOON }: Props) {
+export function StudioRail({ tool, onTool, onAddFiles, onTemplates, addLabel = 'Add images', soon = SOON }: Props) {
   const addRef = useRef<HTMLInputElement>(null)
   return (
     <nav className="studio-rail" aria-label="Tools">
@@ -75,6 +76,11 @@ export function StudioRail({ tool, onTool, onAddFiles, addLabel = 'Add images', 
       >
         <Icon name="image" />
       </button>
+      {onTemplates ? (
+        <button type="button" className="rail-btn" aria-label="Templates" title="Templates" onClick={onTemplates}>
+          <Icon name="templates" />
+        </button>
+      ) : null}
       <span className="rail-divider" aria-hidden="true" />
       {soon.map((s) => (
         <button

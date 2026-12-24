@@ -38,6 +38,7 @@ src/
     collage-photos.tsx        Photo rows with cutout status and retry; drag to reorder
     collage-sequence.tsx      Studio's sequence: a lane per photo (subject in, photo behind, covered)
     collage-inspector.tsx     Studio inspector: timing, motion, overlay, cutout, checks; video fields
+    templates-dialog.tsx      Saved templates: use, save, rename, delete
     pip-maker.tsx             Photo in Photo tool: playback, keyboard, drag/drop, paste, export; Quick or Studio
     pip-quick.tsx             Quick: chips (format, direction, loop), player, photo card, Pace and Windows panels, toolbar
     pip-photos.tsx            Photo rows with what shows inside each; drag to reorder
@@ -72,6 +73,9 @@ src/
     remove-background.ts      Subject cutouts with RMBG-1.4 via Transformers.js, loaded on first use
     choose-subject.ts         Tap to choose the subject: SlimSAM picks which part of RMBG's mask to keep
     detect-faces.ts           Face boxes per image with MediaPipe's BlazeFace, loaded on first use
+    slots.ts                  A template's empty slots: reading order, and filling them with photos
+    templates.ts              Carousel templates: made from a doc, applied to one, and parsed from storage
+    use-templates.ts          The saved templates, in localStorage
     face-edges.ts             Faces a slide edge splits, and the Nudge that clears them (DOM-free)
     layer-effects.ts          Outline, shadow, blur, look and date stamp, drawn the same on the stage and in export
     film-looks.ts             Film presets and adjustments; gradePixels grades RGBA pixels (DOM-free)
@@ -133,6 +137,14 @@ PipItem { id, name, imageId, naturalWidth, naturalHeight, inset: { x, y, scale }
   photo and the canvas goes through it: drawing, faces, the subject picker. Nothing is cut from the
   photo, so a crop can always be changed, and the box keeps its shape when the photo is replaced.
   Without a `frame` the box is the whole photo.
+- A layer with an empty `imageId` is an **empty slot**: a `frame` waiting for a photo. The stage and
+  the thumbnails draw it as a tile (`drawEmptySlot`); the export and the swipe preview leave it out.
+  `fillSlots` puts photos in by `readingOrder`: slide, then row, then across.
+- A **template** is a `CarouselDoc` whose layers are all empty slots, so it needs no format of its
+  own and `relayout` works on it. `parseTemplate` rebuilds one from known fields only and clamps
+  every number, so an old or edited one can't break the editor or carry anything else in. They're a
+  few KB each, so they live in localStorage rather than the autosave's IndexedDB, whose version
+  can't change while another tab has it open.
 - `fit` is `fill` (cover the row), `fit` (contain in the row) or `free` (placed by hand).
   Fill and fit layers rescale with the row when the format changes or a slide is removed from the
   middle, through `relayout`. Free layers scale with the slide size and are dropped if left past

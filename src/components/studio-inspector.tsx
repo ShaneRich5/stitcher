@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { isLowRes, layerUpscale } from '../lib/carousel'
+import { isEmptySlot, isLowRes, layerUpscale } from '../lib/carousel'
 import { getImage } from '../lib/image-registry'
 import { CUTOUT_OPTIONS, FIT_OPTIONS } from '../lib/layer-options'
 import { IMAGE_ACCEPT, listFiles } from '../lib/load-image'
@@ -132,12 +132,22 @@ export function Inspector(props: Props) {
     }
   }, [open])
 
+  // An empty slot can be placed and styled; the rest needs a photo.
+  const empty = isEmptySlot(layer)
+  const sections = empty ? SECTIONS.filter((s) => s.id === 'arrange' || s.id === 'effects') : SECTIONS
+  const shownTab = sections.some((s) => s.id === tab) ? tab : 'arrange'
   const lowRes = !layer.hidden && isLowRes(layer)
   const warnings = (lowRes ? 1 : 0) + (facesOnEdge ? 1 : 0)
   const ratio = layer.height / layer.width
 
   const arrange = (
     <div className="inspector-fields">
+      {empty ? (
+        <button type="button" className="btn btn-primary" onClick={() => replaceRef.current?.click()}>
+          <Icon name="image" size={16} />
+          Add a photo
+        </button>
+      ) : null}
       <div className="segmented inspector-fit" role="group" aria-label="Fit">
         {FIT_OPTIONS.map((o) => (
           <button
@@ -201,7 +211,7 @@ export function Inspector(props: Props) {
           <Icon name="rotate" size={16} />
           90°
         </button>
-        <button type="button" className="btn btn-outline" aria-pressed={layer.flipX} onClick={onFlip}>
+        <button type="button" className="btn btn-outline" aria-pressed={layer.flipX} disabled={empty} onClick={onFlip}>
           <Icon name="flip" size={16} />
           Flip
         </button>
@@ -231,6 +241,7 @@ export function Inspector(props: Props) {
           type="button"
           className="btn btn-outline"
           aria-pressed={!!layer.frame}
+          disabled={empty}
           title="Choose which part of the photo shows, and in what shape. Or double-click the photo"
           onClick={onCrop}
         >
@@ -249,8 +260,8 @@ export function Inspector(props: Props) {
           Fill this slide
         </button>
         <button type="button" className="btn btn-outline" onClick={() => replaceRef.current?.click()}>
-          <Icon name="replace" size={16} />
-          Replace
+          <Icon name={empty ? 'image' : 'replace'} size={16} />
+          {empty ? 'Add photo' : 'Replace'}
         </button>
       </div>
       <div className="inspector-buttons is-two">
@@ -350,11 +361,13 @@ export function Inspector(props: Props) {
   return (
     <div className={`inspector is-${variant}`} role="region" aria-label={`Edit ${layer.name}`}>
       <div className="inspector-head">
-        <span className="layer-thumb is-transparent">{img ? <img src={img.url} alt="" /> : null}</span>
+        <span className={`layer-thumb ${empty ? 'is-slot' : 'is-transparent'}`}>
+          {img ? <img src={img.url} alt="" /> : empty ? <Icon name="plus" size={16} /> : null}
+        </span>
         <span className="inspector-title">
           <strong>{layer.name}</strong>
           <span>
-            {layer.naturalWidth.toLocaleString()} × {layer.naturalHeight.toLocaleString()} px
+            {empty ? 'Empty slot' : `${layer.naturalWidth.toLocaleString()} × ${layer.naturalHeight.toLocaleString()} px`}
           </span>
         </span>
         {/* On desktop the layer list has these; the phone's chips don't. */}
@@ -403,7 +416,7 @@ export function Inspector(props: Props) {
       />
 
       {variant === 'panel' ? (
-        SECTIONS.map((s) => {
+        sections.map((s) => {
           const isOpen = open.includes(s.id)
           return (
             <section key={s.id} className="inspector-section">
@@ -424,15 +437,15 @@ export function Inspector(props: Props) {
       ) : (
         <>
           <div className="inspector-tabs" role="tablist" aria-label="Inspector">
-            {SECTIONS.map((s) => (
+            {sections.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 role="tab"
                 id={`inspector-tab-${s.id}`}
-                aria-selected={tab === s.id}
+                aria-selected={shownTab === s.id}
                 aria-controls="inspector-tabpanel"
-                className={tab === s.id ? 'on' : ''}
+                className={shownTab === s.id ? 'on' : ''}
                 onClick={() => setTab(s.id)}
               >
                 {s.label}
@@ -440,8 +453,8 @@ export function Inspector(props: Props) {
               </button>
             ))}
           </div>
-          <div id="inspector-tabpanel" role="tabpanel" aria-labelledby={`inspector-tab-${tab}`}>
-            {bodies[tab]}
+          <div id="inspector-tabpanel" role="tabpanel" aria-labelledby={`inspector-tab-${shownTab}`}>
+            {bodies[shownTab]}
           </div>
         </>
       )}

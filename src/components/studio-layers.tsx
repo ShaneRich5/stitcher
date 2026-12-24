@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
-import { isLowRes, layerSlides, layerUpscale, MAX_SLIDES } from '../lib/carousel'
+import { isEmptySlot, isLowRes, layerSlides, layerUpscale, MAX_SLIDES } from '../lib/carousel'
 import { FILM_LOOKS } from '../lib/film-looks'
 import { getImage } from '../lib/image-registry'
 import { FORMAT_PRESETS } from '../lib/platform-presets'
@@ -24,7 +24,8 @@ function layerNote(doc: CarouselDoc, layer: Layer): { text: string; warn: boolea
           : `Slides ${on[0]! + 1}–${on[on.length - 1]! + 1}`,
     )
   }
-  if (layer.frame) parts.push('Cropped')
+  if (isEmptySlot(layer)) parts.push('Empty')
+  else if (layer.frame) parts.push('Cropped')
   if (layer.look?.film) parts.push(FILM_LOOKS.find((f) => f.id === layer.look!.film)?.name ?? 'Look')
   else if (layer.look) parts.push('Adjusted')
   if (layer.outline) parts.push('Outline')
@@ -36,7 +37,11 @@ function layerNote(doc: CarouselDoc, layer: Layer): { text: string; warn: boolea
 
 function LayerThumb({ layer }: { layer: Layer }) {
   const img = getImage(layer.imageId)
-  return <span className="layer-thumb is-transparent">{img ? <img src={img.url} alt="" /> : null}</span>
+  return (
+    <span className={`layer-thumb ${img ? 'is-transparent' : 'is-slot'}`}>
+      {img ? <img src={img.url} alt="" /> : <Icon name="plus" size={14} />}
+    </span>
+  )
 }
 
 type LayersProps = {

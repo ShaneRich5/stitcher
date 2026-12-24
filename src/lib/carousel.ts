@@ -385,9 +385,14 @@ export function layerUpscale(layer: Layer): number {
 
 export const LOW_RES_UPSCALE = 1.5
 
+/** A slot from a template that no photo has been put in yet. */
+export function isEmptySlot(layer: Pick<Layer, 'imageId'>): boolean {
+  return !layer.imageId
+}
+
 /** Upscaled enough to look soft. A blurred layer is soft on purpose, so it never counts. */
 export function isLowRes(layer: Layer): boolean {
-  return !layer.blur && layerUpscale(layer) > LOW_RES_UPSCALE
+  return !layer.blur && !isEmptySlot(layer) && layerUpscale(layer) > LOW_RES_UPSCALE
 }
 
 /** Indexes of the slides a layer's (rotated) box overlaps. */

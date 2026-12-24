@@ -26,6 +26,7 @@ type Props = {
   onMakeAnimation?: () => void
   onSplitFile: (file: File) => void
   onAddFiles: (files: File[]) => void
+  onTemplates: () => void
   /** Clear the carousel, after asking. Left out while it's empty. */
   onStartOver?: () => void
 }
@@ -48,6 +49,7 @@ export function CarouselControls({
   onMakeAnimation,
   onSplitFile,
   onAddFiles,
+  onTemplates,
   onStartOver,
 }: Props) {
   const splitRef = useRef<HTMLInputElement>(null)
@@ -150,6 +152,10 @@ export function CarouselControls({
         <button type="button" className="btn btn-outline" onClick={() => addRef.current?.click()}>
           <Icon name="image" />
           Add images
+        </button>
+        <button type="button" className="btn btn-outline" onClick={onTemplates}>
+          <Icon name="templates" />
+          Templates
         </button>
 
         <details className="popover">

@@ -10,7 +10,7 @@ export function useSlideThumbnails(doc: CarouselDoc, heightPx: number, delayMs =
     const id = window.setTimeout(() => {
       const scale = (heightPx * (window.devicePixelRatio || 1)) / doc.slideH
       setThumbs(
-        Array.from({ length: doc.count }, (_, i) => renderSlide(doc, i, scale).toDataURL('image/png')),
+        Array.from({ length: doc.count }, (_, i) => renderSlide(doc, i, scale, undefined, true).toDataURL('image/png')),
       )
     }, delayMs)
     return () => window.clearTimeout(id)
