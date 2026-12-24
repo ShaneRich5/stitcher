@@ -2725,10 +2725,6 @@ select:focus-visible {
   gap: 6px;
 }
 
-.inspector-buttons.is-pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .inspector-buttons .btn {
   gap: 6px;
   padding: 7px 6px;
