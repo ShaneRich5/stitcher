@@ -216,7 +216,7 @@ export function Inspector(props: Props) {
           Aspect
         </button>
       </div>
-      <div className="inspector-buttons">
+      <div className="inspector-buttons is-pair">
         <button
           type="button"
           className="btn btn-outline"
@@ -238,7 +238,7 @@ export function Inspector(props: Props) {
           Crop
         </button>
       </div>
-      <div className="inspector-buttons">
+      <div className="inspector-buttons is-pair">
         <button
           type="button"
           className="btn btn-outline"
@@ -253,7 +253,7 @@ export function Inspector(props: Props) {
           Replace
         </button>
       </div>
-      <div className="inspector-buttons">
+      <div className="inspector-buttons is-pair">
         <button type="button" className="btn btn-outline" onClick={onForward}>
           <Icon name="forward" size={16} />
           Forward
